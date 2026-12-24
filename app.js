@@ -61,7 +61,7 @@
     orders: 'My Orders',
     'order-detail': 'Order Details',
     events: 'Event Management',
-    tools: 'Business Tools',
+
     profile: 'Business Profile'
   };
 
@@ -680,29 +680,6 @@
     `;
   }
 
-  function renderTools() {
-    return `
-      <div class="title-row">
-        <div>
-          <h1>Business Tools</h1>
-          <p class="sub">Document import and custom domain settings</p>
-        </div>
-      </div>
-      <div class="grid-2">
-        <section class="panel">
-          <div class="panel-head"><h2>OCR Document Engine</h2><span class="pill pos">Active</span></div>
-          <p class="panel-sub" style="margin-bottom:14px;">Automatically parse printed cards, PDFs, and handwritten notes into template fields using English image recognition or text embedded in documents.</p>
-          <button type="button" class="btn primary" id="tools-ocr-btn">Open OCR Composer</button>
-        </section>
-        <section class="panel">
-          <div class="panel-head"><h2>White-Label Domain</h2><span class="pill accent">Pro</span></div>
-          <p class="panel-sub" style="margin-bottom:14px;">Preferred hostname: <strong>${esc(studio.customDomain)}</strong>. Connect this hostname in your hosting dashboard.</p>
-          <button type="button" class="btn" data-action="domain">Configure DNS</button>
-        </section>
-      </div>
-    `;
-  }
-
   function renderProfile() {
     return `
       <div class="title-row">
@@ -853,9 +830,6 @@
       });
     }
 
-    if (state.view === 'tools') {
-      document.getElementById('tools-ocr-btn').addEventListener('click', () => setView('studio', { studioTab: 'composer', inputMode: 'ocr' }));
-    }
   }
 
   function render() {
@@ -886,7 +860,7 @@
     else if (state.view === 'orders') root.innerHTML = renderOrders();
     else if (state.view === 'order-detail') root.innerHTML = renderOrderDetail();
     else if (state.view === 'events') root.innerHTML = renderEvents();
-    else if (state.view === 'tools') root.innerHTML = renderTools();
+
     else if (state.view === 'profile') root.innerHTML = renderProfile();
 
     if(state.view==='studio' && state.studioTab==='composer') actions.remember();
@@ -915,6 +889,7 @@
   function restoreRoute() {
     const [view,arg]=location.hash.slice(1).split('/');
     state.view=Object.hasOwn(VIEW_TITLES,view)?view:'overview';
+    if(view==='tools')history.replaceState(null,'','#overview');
     if (view==='order-detail') {
       if (orders.some(o=>o.id===arg)) state.selectedOrderId=arg;
       else state.view='orders';

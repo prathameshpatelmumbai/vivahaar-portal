@@ -67,13 +67,13 @@ try {
  await action('plan');await page.locator('[name=plan]').selectOption('Pro');await click('#modal-body form button');assert.match(await page.locator('.plan-title').innerText(),/Pro/);
  await action('help');await page.keyboard.press('Escape');
  await action('notifications');await click('[data-jump]');assert.match(await page.locator('h1').innerText(),/ORD-/);
- await nav('tools');await action('domain');await page.locator('[name=host]').fill('invites.example.org');await click('#modal-body form button');assert.match(await page.locator('main').innerText(),/invites.example.org/);
+ assert.equal(await page.locator('[data-view=tools]').count(),0);await page.evaluate(()=>location.hash='#tools');await page.waitForFunction(()=>location.hash==='#overview');assert.equal(await page.locator('.dashboard-reference').count(),1);
  await nav('templates');await click('[data-top-format="Invitation Link"]');
  await click('[data-fav-tpl=royal-wedding]');await click('#tpl-fav-toggle');await click('#tpl-clear-filters');await page.locator('#tpl-com-select').selectOption('Sikh');assert.equal(await page.locator('[data-use-tpl]').count(),1);
  await nav('studio');
  await page.context().grantPermissions(['clipboard-read','clipboard-write']);await click('[data-copy-text]');assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),share);
  await page.setViewportSize({width:390,height:844});
- for(const view of ['overview','templates','studio','ar-studio','orders','events','tools','profile']){
+ for(const view of ['overview','templates','studio','ar-studio','orders','events','profile']){
   await click('#menu-toggle');await nav(view);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'Mobile overflow '+view);
  }
