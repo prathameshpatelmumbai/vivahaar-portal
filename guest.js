@@ -3,7 +3,9 @@
   try {
     const {id,fields,ar} = Invitation.fromLink(location.hash);
     document.title = fields.headline + ' · Invitation';
-    document.querySelector('#guest-card').innerHTML = INVITE_RENDER.renderFullCard(id,fields);
+    const card=document.querySelector('#guest-card');card.innerHTML=INVITE_RENDER.renderFullCard(id,fields);
+    if(fields.mediaRef)VivahaLocalMedia.renderGuest(fields.mediaRef,card).catch(()=>{});
+    const name=new URL(location.href).searchParams.get('guest');if(fields.guestNameEnabled==='yes'&&name){const welcome=document.createElement('p');welcome.className='guest-personal-name';welcome.textContent='With a special invitation for '+name.slice(0,100);card.prepend(welcome);}
     const dialog = document.querySelector('#camera');
     const video = dialog.querySelector('video');
     dialog.querySelector('.camera-caption').textContent = fields.headline;

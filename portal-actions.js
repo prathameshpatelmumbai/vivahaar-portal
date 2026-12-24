@@ -18,7 +18,7 @@ window.createPortalActions = function({state,esc,render,setView,dialog,close,toa
   }
   function start(id=null) {editing=id;}
   function remember() {
-    try {sessionStorage.setItem('vivahaar.composer',JSON.stringify({editing,templateId:state.activeTemplateId,form:state.form}));}
+    try {sessionStorage.setItem('vivahaar.composer',JSON.stringify({editing,templateId:state.activeTemplateId,form:state.form,wizard:state.wizard}));}
     catch { /* Explicit saves still report storage failures. */ }
   }
   function resume() {
@@ -28,18 +28,19 @@ window.createPortalActions = function({state,esc,render,setView,dialog,close,toa
       if (!tpl) return;
       editing=orders.some(o=>o.id===draft.editing)?draft.editing:null;
       state.activeTemplateId=tpl.id;
-      state.form={...tpl.defaults,...draft.form};
+      state.form={...tpl.defaults,...draft.form}; if(draft.wizard)state.wizard=draft.wizard;
     } catch { /* A fresh tab starts with the default template. */ }
   }
   const selected=()=>orders.find(o=>o.id===state.selectedOrderId);
   const guestAnchor=(url,label)=>'<a class="btn" target="_blank" rel="noopener" href="'+esc(url)+'">'+esc(label)+'</a>';
+  const publishCost=()=>publishedInvites.some(i=>i.orderId===editing)?0:50;
   function saveInvitation(publish) {
     const tpl=templates.find(t=>t.id===state.activeTemplateId);
-    const fields={...state.form};
-    for (const key of ['headline','date','venue','rsvp']) {
+    const fields=publish&&state.wizardController?state.wizardController.cleanForPublish():{...state.form};
+    if(publish&&Number(studio.credits)<publishCost())return toast('Not enough credits. Add credits before publishing.');
+    for (const key of ['headline','date','venue']) {
       if (publish && !String(fields[key]||'').trim()) {
-        state.inputMode='form'; render();
-        document.querySelector('[data-field="'+key+'"]').focus();
+        state.inputMode='form'; if(state.wizardController)state.wizardController.focusField(key);else render();
         return toast('Complete the '+key+' field before publishing.');
       }
     }
@@ -47,13 +48,15 @@ window.createPortalActions = function({state,esc,render,setView,dialog,close,toa
     if (publish && url.length>1900) return toast('Shorten the invitation text to fit a scannable QR code.');
     let order=orders.find(o=>o.id===editing);
     if (!order) {
-      const id='ORD-'+(Math.max(...orders.map(o=>Number(o.id.slice(4))||0))+1);
+      const id='ORD-'+(Math.max(0,...orders.map(o=>Number(o.id.slice(4))||0))+1);
       order={id,created:new Date().toISOString(),email:'',payment:'Pending',deliveryStatus:'Not delivered',photosCount:0,videoCount:0,music:'None',qrCode:'QR-'+id.slice(4)};
       orders.unshift(order);
     }
     Object.assign(order,{fields,templateId:tpl.id,templateName:tpl.name,client:fields.headline||'Untitled invitation',occasion:fields.occasion,venue:fields.venue,language:fields.language,date:fields.date,phone:fields.rsvp,category:tpl.category,product:tpl.format,packageTier:tpl.format==='AR Link'?'Signature AR':'Standard',amount:tpl.price,platformCharge:Math.round(tpl.price*.12),updated:'Just now',status:publish?'Live':'Draft'});
+    order.personalisation=state.wizard?{voice:state.wizard.voice,voiceText:state.wizard.voiceText,voiceSection:state.wizard.voiceSection,guestName:state.wizard.guestName,domain:state.wizard.domain}:{};
     editing=order.id; remember();
     if (publish) {
+      studio.credits-=publishCost();
       let inv=publishedInvites.find(i=>i.orderId===order.id);
       if (!inv) {inv={id:'INV-'+order.id,orderId:order.id,views:0,rsvps:0}; publishedInvites.unshift(inv);}
       Object.assign(inv,{fields,title:fields.headline,occasion:tpl.category,templateId:tpl.id,dateLabel:INVITE_RENDER.formatDate(fields.date)+' · '+fields.time,phone:fields.rsvp,arStatus:tpl.format==='AR Link'?'Active':null});
@@ -74,29 +77,23 @@ window.createPortalActions = function({state,esc,render,setView,dialog,close,toa
     });
     return documentsPromise;
   }
-  async function upload(file) {
-    if (!file) return;
-    if (!/\.(jpe?g|png|webp|docx|pdf)$/i.test(file.name)||file.size>15*1024*1024) return toast('Choose a supported document of 15 MB or less.');
-    const job={name:file.name,meta:'Reading document…',extracted:[]};
-    state.uploadedOcrFile=job; render();
-    try {
-      const raw=(await (await documents()).extract(file)).trim();
-      if (!raw) throw new Error('No readable text found.');
-      const lines=raw.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
-      const labels={headline:/^(?:headline|couple|title|name)\s*:/i,venue:/^(?:venue|address|location)\s*:/i,occasion:/^(?:occasion|event)\s*:/i,rsvp:/^(?:phone|rsvp|contact)\s*:/i,note:/^(?:note|attire)\s*:/i};
-      for (const [key,re] of Object.entries(labels)) {
-        const line=lines.find(s=>re.test(s));
-        if (line) job.extracted.push({key,field:key,value:line.replace(re,'').trim()});
-      }
-      for (const [key,re] of [['date',/\b\d{4}-\d{2}-\d{2}\b/],['time',/\b(?:[01]\d|2[0-3]):[0-5]\d\b/]]) {
-        const result=raw.match(re);
-        if (result) job.extracted.push({key,field:key,value:result[0]});
-      }
-      if (!job.extracted.some(row=>row.key==='headline')) job.extracted.unshift({key:'headline',field:'Headline',value:lines[0]});
-      job.text=raw;
-      job.meta='Review detected text and edit the fields before publishing.';
-    } catch {job.meta='Could not read this file. Try a clearer image or enter details manually.';}
-    if (state.uploadedOcrFile===job) render();
+  async function upload(input) {
+    const files=Array.from(input instanceof File?[input]:input||[]);
+    if(!files.length)return;
+    if(files.length>12||files.some(f=>!/\.(jpe?g|png|webp|docx|pdf)$/i.test(f.name)||f.size>15*1024*1024))return toast('Select up to 12 supported files (15 MB each).');
+    const job={name:files.length===1?files[0].name:files.length+' invitation files',meta:'Preparing your documents…',extracted:[],busy:true};
+    state.uploadedOcrFile=job;render();let last=0;
+    try{
+      const doc=await documents();
+      const result=await doc.extractBatch(files,{language:state.ocrLanguage,onProgress:message=>{
+        job.meta=message;if(state.uploadedOcrFile===job&&Date.now()-last>450){last=Date.now();const node=document.querySelector('#ocr-progress');if(node)node.textContent=message;}
+      }});
+      if(!result.text.trim())throw Error('No readable text found. Try a clearer image.');
+      const parsed=InviteOCR.map(result.text,{language:state.ocrLanguage});
+      Object.assign(job,{extracted:parsed.rows,schedule:parsed.schedule,unmapped:parsed.unmapped,text:result.text,pages:result.pages});
+      job.meta=parsed.rows.length+' fields • '+parsed.schedule.length+' ceremonies • '+result.pages.length+' pages. Review values before applying.';
+    }catch(err){job.meta='Import could not finish: '+(err?.message||'Try a clearer image or manual entry.');}
+    finally{job.busy=false;if(state.uploadedOcrFile===job)render();}
   }
   function formDialog(title,html,onSave,label='Save') {
     dialog(title,'<form class="action-form">'+html+'<button class="btn primary">'+label+'</button></form>');
@@ -169,5 +166,5 @@ window.createPortalActions = function({state,esc,render,setView,dialog,close,toa
       else {el.disabled=true;try {await act(el);} finally {el.disabled=false;}}
     } catch(err) {toast(err.message || 'This action could not finish. Try again.');}
   });
-  return {persist,start,upload,remember,resume};
+  return {persist,start,upload,remember,resume,publishCost};
 };

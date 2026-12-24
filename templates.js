@@ -287,9 +287,15 @@ window.INVITE_RENDER = (() => {
             <span class="invite-detail-v">${esc(data.venue)}</span>
           </div>
         </div>
+        ${data.brideParents||data.groomParents?`<p class="invite-note" style="color:${t.sub};">${esc([data.brideParents,data.groomParents].filter(Boolean).join(" · "))}</p>`:""}
+        ${data.mainNote?`<p class="invite-note" style="color:${t.sub};">${esc(data.mainNote)}</p>`:""}
+        ${data.venueNote?`<p class="invite-note" style="color:${t.sub};">${esc(data.venueNote)}</p>`:""}
+        ${data.directions&&/^https?:\/\//i.test(data.directions)?`<p class="invite-note"><a href="${esc(data.directions)}" target="_blank" rel="noopener noreferrer">Open venue directions</a></p>`:data.directions?`<p class="invite-note">${esc(data.directions)}</p>`:""}
+        ${data.hosts ? `<p class="invite-note" style="color:${t.sub};">${esc(data.hosts)}</p>` : ''}
+        ${window.InviteOCR?.parseSchedule(data.schedule).some(e=>e.name||e.date||e.time||e.venue)?`<div class="invite-schedule" style="border-color:${t.frame};color:${t.ink};"><h4 style="color:${t.accent};">Celebration schedule</h4>${window.InviteOCR.parseSchedule(data.schedule).filter(e=>e.name||e.date||e.time||e.venue).map(e=>`<div><strong>${esc(e.name||"Event")}</strong><span>${esc(e.date?formatDate(e.date):"")}${e.time?" · "+esc(formatTime(e.time)):""}</span>${e.venue?`<span>${esc(e.venue)}</span>`:""}${e.note?`<small>${esc(e.note)}</small>`:""}</div>`).join("")}</div>`:''}
         ${data.note ? `<p class="invite-note" style="color:${t.sub};">${esc(data.note)}</p>` : ''}
         <div class="invite-footer-meta" style="color:${t.accent};">
-          <span>RSVP ${esc(data.rsvp)}</span>
+          ${data.rsvp?`<span>RSVP ${esc(data.rsvp)}</span>`:''}
           <span>${esc(data.language || 'English')}</span>
         </div>
       </div>

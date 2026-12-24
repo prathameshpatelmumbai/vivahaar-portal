@@ -604,6 +604,7 @@ window.STUDIO_DATA = (() => {
     }
   ];
 
+  for(const tpl of templates)Object.assign(tpl.defaults,{bride:'',groom:'',hosts:'',community:'',schedule:'[]',brideParents:'',groomParents:'',mainNote:'',directions:'',venueNote:'',mediaRef:'',guestNameEnabled:''});
   const liveCount = orders.filter((o) => o.status === 'Live').length;
   const deliveredCount = orders.filter((o) => o.status === 'Delivered').length;
   const draftCount = orders.filter((o) => o.status === 'Draft').length;

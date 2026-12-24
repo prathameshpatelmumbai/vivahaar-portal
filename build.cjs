@@ -9,3 +9,5 @@ copyFileSync('node_modules/tesseract.js/dist/worker.min.js','vendor/ocr-worker.j
 
 copyFileSync('node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js','vendor/tesseract-core-lstm.wasm.js');
 copyFileSync('node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz','vendor/eng.traineddata.gz');
+
+for(const lang of ["mar","hin","guj"]){const src="node_modules/@tesseract.js-data/"+lang+"/4.0.0_best_int/"+lang+".traineddata.gz";if(require("node:fs").existsSync(src))copyFileSync(src,"vendor/"+lang+".traineddata.gz");}

@@ -31,13 +31,15 @@
     tplQuery: '',
     favorites: new Set(['royal-wedding']),
     // Studio state
-    studioTab: 'composer', // 'composer' | 'published'
+    studioTab: 'published', // 'composer' | 'published'
+    publishedSort:'latest', wizard:null,
     inputMode: 'form', // 'form' | 'ocr'
     previewDevice: 'card', // 'card' | 'mobile'
     activeTemplateId: templates[0].id,
     form: { ...templates[0].defaults },
     selectedOcrId: ocrPresets[0].id,
     uploadedOcrFile: null,
+    ocrLanguage: 'English',
     publishedQuery: '',
     publishedOccasion: 'All',
     // AR Studio filters
@@ -104,6 +106,8 @@
     else root.focus();
   }
   const actions=createPortalActions({state,esc,render,setView,dialog,close:closePreviewModal,toast:showToast});
+  const wizard=createInvitationWizard({state,root,templates,studio,ocrPresets,esc,actions,render,setView,dialog,close:closePreviewModal,toast:showToast});
+  state.wizardController=wizard;
   modalClose.addEventListener('click', closePreviewModal);
   modal.addEventListener('click', (e) => {
     if (e.target === modal) closePreviewModal();
@@ -146,11 +150,13 @@
   });
   document.addEventListener('pointerdown',e=>{if (!search.parentNode.contains(e.target)) results.hidden=true;});
   function setView(view, opts = {}) {
+    if(view==='studio'&&!opts.studioTab)opts.studioTab='published';
     if (view==='studio' && opts.studioTab==='composer') {
       actions.start(opts.editOrderId || null);
       state.activeTemplateId=opts.templateId || templates[0].id;
-      state.form={...templates.find(t=>t.id===state.activeTemplateId).defaults};
-      state.uploadedOcrFile=null;
+      const tpl=templates.find(t=>t.id===state.activeTemplateId)||templates[0];
+      state.form=opts.fields?{...tpl.defaults,...opts.fields}:Object.fromEntries(Object.entries(tpl.defaults).map(([k,v])=>[k,k==='occasion'||k==='language'?v:k==='schedule'?'[]':'']));
+      state.uploadedOcrFile=null; state.inputMode=opts.inputMode||'form';wizard.fresh();const saved=orders.find(o=>o.id===opts.editOrderId)?.personalisation;if(saved)Object.assign(state.wizard,saved);
     }
     results.hidden=true; search.value='';
     state.view = view;
@@ -161,7 +167,7 @@
       const tpl = templates.find((t) => t.id === opts.templateId);
       if (tpl) {
         state.activeTemplateId = tpl.id;
-        state.form = opts.fields ? { ...tpl.defaults, ...opts.fields } : { ...tpl.defaults };
+        if(view!=='studio'||opts.studioTab!=='composer')state.form = opts.fields ? {...tpl.defaults,...opts.fields}:{...tpl.defaults};
       }
     }
     closeMobileNav();
@@ -482,221 +488,16 @@
     `;
   }
 
-  function renderStudio() {
-    const activeTpl = templates.find((t) => t.id === state.activeTemplateId) || templates[0];
-    const activeOcr = state.uploadedOcrFile || ocrPresets.find((p) => p.id === state.selectedOcrId) || ocrPresets[0];
-
-    const filteredPublished = publishedInvites.filter((inv) => {
-      const occMatch = state.publishedOccasion === 'All' || inv.occasion === state.publishedOccasion;
-      const q = state.publishedQuery.toLowerCase();
-      const qMatch = !q || inv.title.toLowerCase().includes(q) || inv.orderId.toLowerCase().includes(q) || inv.id.toLowerCase().includes(q);
-      return occMatch && (qMatch || inv.occasion.toLowerCase().includes(q));
-    });
-
-    return `
-      <div class="title-row">
-        <div>
-          <h1>Invitation Studio</h1>
-          <p class="sub">Customize templates via live form or OCR document scan, or manage ${publishedInvites.length} published invites</p>
-        </div>
-        <div class="segmented" role="tablist" aria-label="Studio workspace view">
-          <button type="button" data-studio-tab="composer" aria-pressed="${state.studioTab === 'composer'}">Create &amp; Customize</button>
-          <button type="button" data-studio-tab="published" aria-pressed="${state.studioTab === 'published'}">Published (${publishedInvites.length})</button>
-        </div>
-      </div>
-
-      ${state.studioTab === 'composer' ? `
-        <div class="composer-grid">
-          <section class="panel" aria-label="Invitation data editor">
-            <div class="panel-head">
-              <div>
-                <h2>Customize Invitation</h2>
-                <span class="panel-sub">Selected template: ${esc(activeTpl.name)} (${esc(activeTpl.category)})</span>
-              </div>
-              <div class="segmented" role="group" aria-label="Input method">
-                <button type="button" data-input-mode="form" aria-pressed="${state.inputMode === 'form'}">Form Editor</button>
-                <button type="button" data-input-mode="ocr" aria-pressed="${state.inputMode === 'ocr'}">OCR Document</button>
-              </div>
-            </div>
-
-            <div class="template-picker-strip" role="group" aria-label="Select template">
-              ${templates.map((t) => `
-                <button type="button" class="tpl-chip" data-pick-tpl="${esc(t.id)}" aria-pressed="${state.activeTemplateId === t.id}">
-                  <span>${esc(t.name)}</span>
-                </button>
-              `).join('')}
-            </div>
-
-            ${state.inputMode === 'form' ? `
-              <form id="invite-form" class="form-grid" onsubmit="return false;">
-                <div class="field">
-                  <label for="f-occasion">Event / Occasion</label>
-                  <input class="input" id="f-occasion" data-field="occasion" value="${esc(state.form.occasion)}" placeholder="Wedding Ceremony, 30th Birthday...">
-                </div>
-                <div class="field">
-                  <label for="f-language">Language</label>
-                  <select class="select-ctrl" id="f-language" data-field="language" style="height:38px;">
-                    ${activeTpl.languages.map((lang) => `
-                      <option value="${esc(lang)}" ${state.form.language === lang ? 'selected' : ''}>${esc(lang)}</option>
-                    `).join('')}
-                  </select>
-                </div>
-                <div class="field full">
-                  <label for="f-headline">Couple, Honoree, or Event Title</label>
-                  <input class="input" id="f-headline" data-field="headline" value="${esc(state.form.headline)}" placeholder="e.g. Rohit & Priya or Vanguard Horizon 2027">
-                </div>
-                <div class="field full">
-                  <label for="f-subtitle">Invitation Line / Host Names</label>
-                  <textarea class="input" id="f-subtitle" data-field="subtitle" rows="2">${esc(state.form.subtitle)}</textarea>
-                </div>
-                <div class="field">
-                  <label for="f-date">Event Date</label>
-                  <input class="input" type="date" id="f-date" data-field="date" value="${esc(state.form.date)}">
-                </div>
-                <div class="field">
-                  <label for="f-time">Start Time</label>
-                  <input class="input" type="time" id="f-time" data-field="time" value="${esc(state.form.time)}">
-                </div>
-                <div class="field full">
-                  <label for="f-venue">Venue &amp; City</label>
-                  <input class="input" id="f-venue" data-field="venue" value="${esc(state.form.venue)}" placeholder="Hotel, Ballroom, or Residence Address">
-                </div>
-                <div class="field">
-                  <label for="f-rsvp">RSVP Phone</label>
-                  <input class="input" id="f-rsvp" data-field="rsvp" value="${esc(state.form.rsvp)}" placeholder="+91 98765 43210">
-                </div>
-                <div class="field">
-                  <label for="f-note">Dress Code / Schedule Note</label>
-                  <input class="input" id="f-note" data-field="note" value="${esc(state.form.note)}" placeholder="Attire or arrival note">
-                </div>
-              </form>
-            ` : `
-              <div>
-                <label class="ocr-dropzone" id="ocr-dropzone" for="ocr-file-input">
-                  <input type="file" id="ocr-file-input" class="accessible-file" accept=".pdf,.png,.jpg,.jpeg,.webp,.docx">
-                  <div class="ocr-icon-ring" aria-hidden="true">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                  </div>
-                  <div>
-                    <strong>Upload physical card, PDF brief, or handwritten note</strong>
-                    <div class="panel-sub" style="margin-top:4px;">Supports JPG, PNG, PDF, and DOCX up to 15 MB · Extracts names, dates, and venues</div>
-                  </div>
-                  <span class="btn sm">Choose Document</span>
-                </label>
-
-                <div class="ocr-presets">
-                  <span class="ocr-presets-label">Try a sample document scan to preview OCR extraction:</span>
-                  <div class="ocr-preset-row">
-                    ${ocrPresets.map((p) => `
-                      <button type="button" class="btn sm ${state.selectedOcrId === p.id && !state.uploadedOcrFile ? 'accent' : ''}" data-ocr-preset="${esc(p.id)}">
-                        ${esc(p.filename)}
-                      </button>
-                    `).join('')}
-                  </div>
-                </div>
-
-                <div class="ocr-results">
-                  <div class="ocr-results-head">
-                    <div>
-                      <strong>${esc(state.uploadedOcrFile ? state.uploadedOcrFile.name : activeOcr.filename)}</strong>
-                      <div class="panel-sub">${esc(state.uploadedOcrFile ? state.uploadedOcrFile.meta : activeOcr.fileMeta)}</div>
-                    </div>
-                    <button type="button" class="btn primary sm" id="apply-ocr-btn" ${activeOcr.extracted.length?'':'disabled'}>Apply Extracted Fields</button>
-                  </div>
-                  <div class="ocr-results-body">
-                    ${activeOcr.text ? '<details><summary>Read document text</summary><pre>'+esc(activeOcr.text)+'</pre></details>' : ''}
-                    ${activeOcr.extracted.map((row) => `
-                      <div class="ocr-field-row">
-                        <span class="ocr-field-name">${esc(row.field)}</span>
-                        <span class="ocr-field-val">${esc(row.value)}</span>
-                        <span class="ocr-conf">${esc(row.confidence)}</span>
-                      </div>
-                    `).join('')}
-                  </div>
-                </div>
-              </div>
-            `}
-          </section>
-
-          <aside class="panel preview-panel-sticky" aria-label="Live invitation preview">
-            <div class="panel-head">
-              <h2>Live Card Preview</h2>
-              <div class="segmented" role="group" aria-label="Preview format">
-                <button type="button" data-preview-device="card" aria-pressed="${state.previewDevice === 'card'}">Card</button>
-                <button type="button" data-preview-device="mobile" aria-pressed="${state.previewDevice === 'mobile'}">Mobile</button>
-              </div>
-            </div>
-            <div class="preview-stage" id="live-preview-stage">
-              ${renderFullCard(state.activeTemplateId, state.form, state.previewDevice)}
-            </div>
-            <div class="preview-actions-bar">
-              <button type="button" class="btn" id="reset-form-btn">Reset Defaults</button>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button type="button" class="btn" data-action="draft">Save Draft</button>
-                <button type="button" class="btn primary" data-action="publish">Generate Invite Link</button>
-              </div>
-            </div>
-          </aside>
-        </div>
-      ` : `
-        <div class="toolbar">
-          <div class="toolbar-controls" style="flex:1;">
-            <div class="search-box" style="max-width:340px;width:100%;">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-              <input type="search" id="pub-search" value="${esc(state.publishedQuery)}" placeholder="Search by couple, event, or order ID..." aria-label="Search published invitations">
-            </div>
-            <select id="pub-occasion" class="select-ctrl" aria-label="Filter by occasion">
-              ${['All', ...new Set(publishedInvites.map(inv=>inv.occasion))].map((o) => `
-                <option value="${esc(o)}" ${state.publishedOccasion === o ? 'selected' : ''}>${o === 'All' ? 'All Occasions' : o}</option>
-              `).join('')}
-            </select>
-          </div>
-          <button type="button" class="btn primary" id="pub-new-btn">+ Create New Invitation</button>
-        </div>
-
-        <div class="studio-list">
-          ${!filteredPublished.length ? '<p class="panel">No published invitations match these filters.</p>' : ''}
-          ${filteredPublished.map((inv) => `
-            <article class="studio-row-card" data-invite="${esc(inv.id)}">
-              <div class="studio-row-identity">
-                ${renderMiniThumb(inv.templateId, inv.title)}
-                <div>
-                  <div class="studio-row-title">
-                    <span>${esc(inv.title)}</span>
-                    <span class="pill">${esc(inv.occasion)}</span>
-                  </div>
-                  <div class="studio-row-meta">
-                    <span>${esc(inv.dateLabel)} · ${esc(inv.phone)}</span>
-                    <span class="num">Order ID: #${esc(inv.orderId)} · ${inv.views} views · ${inv.rsvps} RSVPs</span>
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <div class="link-box-label">Invitation Link</div>
-                <div class="copy-link-group">
-                  <a class="copy-link-text" target="_blank" rel="noopener" href="${esc(Invitation.link(inv))}">Open invitation &nearr;</a>
-                  <button type="button" class="btn sm" data-copy-text="${esc(Invitation.link(inv))}">Copy</button>
-                </div>
-              </div>
-
-              <div class="qr-box">
-                ${StudioUI.qrSvg(Invitation.link(inv),inv.tone)}
-                <span class="qr-caption">Scan</span>
-              </div>
-
-              <div class="studio-row-actions">
-                <button type="button" class="btn" data-action="style">Customize QR</button>
-                <div class="studio-btn-col">
-                  <button type="button" class="btn primary sm" data-action="qr">Download QR</button>
-                  <button type="button" class="btn sm" data-action="card">Download Card</button>
-                </div>
-              </div>
-            </article>
-          `).join('')}
-        </div>
-      `}
-    `;
+  function renderStudio(){
+    if(state.studioTab==='composer')return wizard.render();
+    const query=state.publishedQuery.trim().toLowerCase();
+    let filtered=publishedInvites.filter(inv=>(state.publishedOccasion==='All'||inv.occasion===state.publishedOccasion)&&(!query||[inv.title,inv.orderId,inv.id,inv.occasion].some(x=>String(x||'').toLowerCase().includes(query))));
+    if(state.publishedSort==='oldest')filtered=filtered.slice().reverse();
+    if(state.publishedSort==='name')filtered=filtered.slice().sort((a,b)=>a.title.localeCompare(b.title));
+    if(state.publishedSort==='event-date')filtered=filtered.slice().sort((a,b)=>String(Invitation.fieldsFor(a).date).localeCompare(String(Invitation.fieldsFor(b).date)));
+    const icon=(p)=>' <svg class="pub-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>';
+    const calendar=icon('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/>'),pin=icon('<path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="3"/>'),doc=icon('<path d="M6 3h9l5 5v13H6zM15 3v6h5M9 12h8M9 16h8"/>'),download=icon('<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>'),linkIcon=icon('<path d="m9 15 6-6M8 17l-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0M16 7l2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0" transform="translate(1 0) scale(.9)"/>');
+    return `<div class="published-page"><div class="pub-heading"><h1>Invitation Studio</h1><p>Manage, share and download your published invitations.</p></div><div class="pub-overview"><div class="wiz-card pub-count"><div class="pub-count-icon">${icon('<path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/>')}</div><div><strong>Total Invitations</strong><b>${publishedInvites.length}</b></div></div><button type="button" id="pub-new-btn" class="btn primary">＋ Create New Invitation</button></div><div class="pub-filters"><label class="pub-search">${icon('<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>')}<input type="search" id="pub-search" value="${esc(state.publishedQuery)}" placeholder="Search by couple name, order ID…" aria-label="Search invitations"></label><select id="pub-occasion" class="select-ctrl" aria-label="Filter by occasion">${['All',...new Set(publishedInvites.map(inv=>inv.occasion))].map(o=>`<option value="${esc(o)}" ${state.publishedOccasion===o?'selected':''}>${o==='All'?'All Occasions':esc(o)}</option>`).join('')}</select><select id="pub-sort" class="select-ctrl" aria-label="Sort invitations">${[['latest','Sort: Latest'],['oldest','Sort: Oldest'],['event-date','Sort: Event Date'],['name','Sort: Name A–Z']].map(([key,label])=>`<option value="${key}" ${state.publishedSort===key?'selected':''}>${label}</option>`).join('')}</select></div><div class="pub-list">${filtered.map(inv=>{const href=Invitation.link(inv),fields=Invitation.fieldsFor(inv),order=orders.find(o=>o.id===inv.orderId),venue=inv.fields?.venue||order?.venue||fields.venue||'Venue not recorded',slug=String(inv.title||'invitation').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''),display=new URL(href).host+'/guest.html#…';return `<article class="wiz-card pub-row" data-invite="${esc(inv.id)}"><div class="pub-identity">${renderMiniThumb(inv.templateId,inv.title)}<div><h2>${esc(inv.title)}</h2><div class="pub-meta"><span>${calendar} ${esc(inv.dateLabel)}</span><span>${pin} ${esc(venue)}</span><span>${doc} Order ID: ${esc(inv.orderId)}</span></div></div></div><div class="pub-link"><strong>Invitation Link</strong><div class="pub-link-box">${linkIcon}<a class="copy-link-text" href="${esc(href)}" target="_blank" rel="noopener" title="${esc(href)}">${esc(display)}</a><button class="btn sm pub-copy" type="button" data-copy-text="${esc(href)}" aria-label="Copy invitation link">▣</button></div></div><div class="pub-qr">${StudioUI.qrSvg(href,inv.tone)}</div><button type="button" class="btn pub-customize" data-action="style">✧ Customize QR</button><div class="pub-downloads"><button type="button" class="btn primary" data-action="qr">${download} Download QR</button><button type="button" class="btn" data-action="card">${download} Download Card</button></div><details class="pub-more"><summary aria-label="More invitation actions">⋮</summary><div><a href="${esc(href)}" target="_blank" rel="noopener">Open invitation</a><button type="button" data-edit-published="${esc(inv.id)}">Edit invitation</button><button type="button" data-copy-text="${esc(href)}">Copy link</button></div></details></article>`;}).join('')||'<div class="wiz-card pub-empty">No published invitations match these filters.</div>'}</div></div>`;
   }
 
   function renderArStudio() {
@@ -1071,7 +872,7 @@
     // Nav items & subitems
     document.querySelectorAll('[data-view]').forEach((btn) => {
       const target = btn.getAttribute('data-view');
-      const current = state.view === 'order-detail' ? 'orders' : state.view;
+      const current = state.view === 'order-detail' ? 'orders' : state.view==='studio'&&state.studioTab==='composer'?'templates':state.view;
       btn.setAttribute('aria-current', target === current ? 'page' : 'false');
     });
 
@@ -1163,86 +964,14 @@
       });
     }
 
-    if (state.view === 'studio') {
-      root.querySelectorAll('[data-studio-tab]').forEach((b) => {
-        b.addEventListener('click', () => { state.studioTab = b.getAttribute('data-studio-tab'); setView('studio'); });
-      });
-      if (state.studioTab === 'composer') {
-        root.querySelectorAll('[data-input-mode]').forEach((b) => {
-          b.addEventListener('click', () => { state.inputMode = b.getAttribute('data-input-mode'); render(); });
-        });
-        root.querySelectorAll('[data-pick-tpl]').forEach((b) => {
-          b.addEventListener('click', () => {
-            const tpl = templates.find((t) => t.id === b.getAttribute('data-pick-tpl'));
-            if (tpl) {
-              state.activeTemplateId = tpl.id;
-              state.form = { ...tpl.defaults };
-              render();
-            }
-          });
-        });
-        root.querySelectorAll('[data-preview-device]').forEach((b) => {
-          b.addEventListener('click', () => {
-            state.previewDevice = b.getAttribute('data-preview-device');
-            render();
-          });
-        });
-        document.getElementById('reset-form-btn').addEventListener('click', () => {
-          const tpl = templates.find((t) => t.id === state.activeTemplateId) || templates[0];
-          state.form = { ...tpl.defaults };
-          render();
-          showToast('Form reset to template defaults.');
-        });
-
-        if (state.inputMode === 'form') {
-          root.querySelectorAll('[data-field]').forEach((input) => {
-            input.addEventListener('input', () => {
-              state.form[input.getAttribute('data-field')] = input.value;
-              actions.remember();
-              const stage = document.getElementById('live-preview-stage');
-              if (stage) stage.innerHTML = renderFullCard(state.activeTemplateId, state.form, state.previewDevice);
-            });
-          });
-        } else {
-          root.querySelectorAll('[data-ocr-preset]').forEach((b) => {
-            b.addEventListener('click', () => {
-              state.selectedOcrId = b.getAttribute('data-ocr-preset');
-              state.uploadedOcrFile = null;
-              render();
-            });
-          });
-          const fileInput = document.getElementById('ocr-file-input');
-          const dropzone = document.getElementById('ocr-dropzone');
-          const handleFile = actions.upload;
-          fileInput.addEventListener('change', (e) => handleFile(e.target.files[0]));
-          dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('drag-over'); });
-          dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
-          dropzone.addEventListener('drop', (e) => {
-            e.preventDefault();
-            dropzone.classList.remove('drag-over');
-            handleFile(e.dataTransfer.files[0]);
-          });
-          document.getElementById('apply-ocr-btn').addEventListener('click', () => {
-            const preset = state.uploadedOcrFile || ocrPresets.find((p) => p.id === state.selectedOcrId) || ocrPresets[0];
-            state.activeTemplateId = preset.recommendedTemplate || state.activeTemplateId;
-            const mapped = state.uploadedOcrFile ? Object.fromEntries(Object.keys(state.form).map(k=>[k,k==='language'?'English':''])) : {...templates.find(t=>t.id===state.activeTemplateId).defaults};
-            preset.extracted.forEach((row) => { mapped[row.key] = row.value; });
-            state.form = mapped;
-            state.inputMode = 'form';
-            render();
-            showToast('Extracted OCR fields applied to template.');
-          });
-        }
-      } else {
-        document.getElementById('pub-new-btn').addEventListener('click', () => { setView('studio',{studioTab:'composer',inputMode:'form'}); });
-        document.getElementById('pub-occasion').addEventListener('change', (e) => { state.publishedOccasion = e.target.value; render(); });
-        const pubSearch = document.getElementById('pub-search');
-        pubSearch.addEventListener('input', (e) => {
-          state.publishedQuery = e.target.value;
-          render();
-          const el = document.getElementById('pub-search');
-          if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
-        });
+    if(state.view==='studio'){
+      if(state.studioTab==='composer')wizard.bind();
+      else{
+        document.getElementById('pub-new-btn').onclick=()=>setView('templates');
+        document.getElementById('pub-occasion').onchange=e=>{state.publishedOccasion=e.target.value;render();};
+        document.getElementById('pub-sort').onchange=e=>{state.publishedSort=e.target.value;render();};
+        document.getElementById('pub-search').oninput=e=>{state.publishedQuery=e.target.value;render();const el=document.getElementById('pub-search');el?.focus();el?.setSelectionRange(el.value.length,el.value.length);};
+        root.querySelectorAll('[data-edit-published]').forEach(el=>el.onclick=()=>{const inv=publishedInvites.find(i=>i.id===el.dataset.editPublished);if(inv)setView('studio',{studioTab:'composer',inputMode:'form',templateId:inv.templateId,editOrderId:inv.orderId,fields:Invitation.fieldsFor(inv)});});
       }
     }
 
@@ -1296,13 +1025,13 @@
   }
 
   function render() {
-    topbarTitle.textContent = VIEW_TITLES[state.view] || 'Dashboard';
+    topbarTitle.textContent = state.view==='studio'&&state.studioTab==='composer'?(state.wizard?.step===3?'Create Invitation':'Template Gallery'):(VIEW_TITLES[state.view]||'Dashboard');
     const topTabs = document.getElementById('topbar-format-tabs');
     const topSearch = document.getElementById('topbar-search-wrap');
     if (topTabs && topSearch) {
       const isGallery = state.view === 'templates';
       topTabs.hidden = !isGallery;
-      topSearch.style.display = isGallery ? 'none' : '';
+      topSearch.style.display = isGallery||state.view==='studio'?'none':'';
       topTabs.querySelectorAll('[data-top-format]').forEach((tab) => {
         tab.setAttribute('aria-selected', tab.getAttribute('data-top-format') === state.tplFormatTab ? 'true' : 'false');
       });
@@ -1354,7 +1083,7 @@
       if (orders.some(o=>o.id===arg)) state.selectedOrderId=arg;
       else state.view='orders';
     }
-    if (view==='studio') state.studioTab=arg==='published'?'published':'composer';
+    if(view==='studio')state.studioTab=arg==='composer'?'composer':'published';
     closePreviewModal();closeMobileNav();results.hidden=true;render();
   }
   window.addEventListener('hashchange',restoreRoute);
