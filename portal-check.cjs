@@ -31,6 +31,11 @@ try {
    } console.log(kind,download.suggestedFilename(),bytes.length);
  }
  await click('#modal-close');await nav('orders');
+ const customOrders=await page.evaluate(()=>JSON.parse(localStorage.getItem('vivahaar.workspace.v1')).orders.filter(o=>o.customOrder||o.demoCustom||/\bcustom(?:ized)?\b/i.test(o.product||'')).map(o=>o.id));
+ assert.equal(await page.locator('[data-order-status="In Review"]').count(),0);
+ const customTab=page.locator('[data-order-status="Custom Orders"]');assert.equal(await customTab.innerText(),'Custom Orders ('+customOrders.length+')');await customTab.click();
+ assert.equal(await customTab.getAttribute('aria-pressed'),'true');assert.deepEqual((await page.locator('tbody tr td:first-child strong').allTextContents()).sort(),customOrders.sort());
+ await click('[data-order-status=All]');
  await page.locator('#orders-search').fill('Portal test couple');assert.equal(await page.locator('tbody tr').count(),1);
  const [csv]=await Promise.all([page.waitForEvent('download'),action('csv')]);assert.match(fs.readFileSync(await csv.path(),'utf8'),/Portal test couple/);
  await click('[data-open-order]');await action('review');await page.reload();assert.equal(await page.locator('[data-action=review]').isDisabled(),true);

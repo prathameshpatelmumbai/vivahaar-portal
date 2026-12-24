@@ -432,11 +432,12 @@
   }
 
   function renderOrders() {
-    const statuses = ['All', 'Live', 'Delivered', 'Draft','In Review'];
+    const statuses = ['All', 'Live', 'Delivered', 'Draft', 'Custom Orders'];
+    const matchesOrderFilter = (o, filter) => filter === 'All' || (filter === 'Custom Orders' ? isCustomOrder(o) : o.status === filter);
     const filtered = orders
       .filter((o) => {
       if(state.orderCustomDeliveredOnly&&(!isCustomOrder(o)||!(o.deliveryStatus==="Delivered"||o.status==="Delivered")))return false;
-        const stMatch = state.orderStatusFilter === 'All' || o.status === state.orderStatusFilter;
+        const stMatch = matchesOrderFilter(o, state.orderStatusFilter);
         const q = state.orderQuery.toLowerCase();
         const qMatch = !q || o.id.toLowerCase().includes(q) || o.client.toLowerCase().includes(q) || o.templateName.toLowerCase().includes(q);
         return stMatch && qMatch;
@@ -458,7 +459,7 @@
       <div class="toolbar">
         <div class="filter-pills" role="group" aria-label="Order status filter">
           ${statuses.map((st) => {
-            const c = st === 'All' ? orders.length : orders.filter((o) => o.status === st).length;
+            const c = orders.filter(o => matchesOrderFilter(o, st)).length;
             return `<button type="button" class="filter-pill" data-order-status="${esc(st)}" aria-pressed="${state.orderStatusFilter === st}">${esc(st)} (${c})</button>`;
           }).join('')}
         </div>
