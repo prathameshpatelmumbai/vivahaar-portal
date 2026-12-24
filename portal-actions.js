@@ -129,6 +129,49 @@ window.createPortalActions = function({state,esc,render,setView,dialog,close,toa
       orders.unshift(order);state.selectedOrderId=id;setView('order-detail',{orderId:id});
     },'Save Custom Order Request');
   }
+
+  function creditsCheckout(){
+    const methods=[
+      {id:'gpay',name:'Google Pay',detail:'UPI app',brand:'<span class="pay-brand google"><b>G</b><small>Pay</small></span>'},
+      {id:'phonepe',name:'PhonePe',detail:'UPI app',brand:'<span class="pay-brand phonepe">फो</span>'},
+      {id:'superpay',name:'SuperPay',detail:'UPI app option',brand:'<span class="pay-brand superpay">S<span>✦</span></span>'},
+      {id:'upi',name:'Other UPI',detail:'Any UPI app',brand:'<span class="pay-brand upi">UPI<span>›</span></span>'},
+      {id:'card',name:'Credit / Debit card',detail:'Visa · Mastercard · RuPay',brand:'<span class="pay-brand card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 9h20M6 15h5"/></svg></span>'}
+    ];
+    const money=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(n);
+    const shield='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 8 4v6c0 5-8 10-8 10S4 17 4 12V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>';
+    let credits=100,method='gpay',settled=false;
+    const body=()=>document.querySelector('#modal-body');
+    dialog('Top up your credits','<div class="pay-checkout"><div class="pay-preview-notice">'+shield+'<span><strong>Demo checkout</strong> · No money is collected. Do not enter real payment details.</span></div><div class="pay-layout"><div class="pay-main"><div class="pay-step"><span>01</span><div><h4>Choose your credits</h4><p>Illustrative pricing: ₹1 per demo credit.</p></div></div><div class="pay-packs">'+[100,350,1000].map(n=>'<button type="button" class="pay-pack" data-pay-pack="'+n+'" aria-pressed="'+(n===100)+'"><span>'+n.toLocaleString('en-IN')+' credits</span><strong>'+money(n)+'</strong><small>'+Math.floor(n/50)+' invitations*</small></button>').join('')+'</div><label class="pay-custom">Custom credits <input type="number" id="pay-credit-input" min="1" max="10000" step="1" value="100" inputmode="numeric" aria-label="Custom credits"></label><div class="pay-step payment"><span>02</span><div><h4>Payment method</h4><p>Choose how you would like to pay.</p></div></div><div class="pay-methods" role="group" aria-label="Payment methods">'+methods.map(m=>'<button type="button" class="pay-method" data-pay-method="'+m.id+'" aria-pressed="'+(m.id===method)+'">'+m.brand+'<span><strong>'+m.name+'</strong><small>'+m.detail+'</small></span><i aria-hidden="true"></i></button>').join('')+'</div><div class="pay-method-hint" id="pay-method-hint" aria-live="polite"></div></div><aside class="pay-summary"><div class="pay-summary-top"><span class="pay-wallet-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="5" width="20" height="15" rx="3"/><path d="M2 8V6l16-4v3M16 11h6v5h-6a2.5 2.5 0 0 1 0-5z"/><circle cx="17" cy="13.5" r=".4"/></svg></span><span class="pay-summary-label">VIVAHAAR WALLET</span><p>Current credit balance</p><strong class="pay-balance">'+Number(studio.credits).toLocaleString('en-IN')+' <small>credits</small></strong></div><div class="pay-summary-bottom"><h4>Order summary</h4><div class="pay-line"><span>Credits to add</span><strong id="pay-summary-credits"></strong></div><div class="pay-line"><span>New demo balance</span><strong id="pay-summary-balance"></strong></div><div class="pay-line"><span>Selected method</span><strong id="pay-summary-method"></strong></div><div class="pay-total"><span>Demo total</span><strong id="pay-summary-total"></strong></div><button type="button" class="btn primary pay-confirm" id="pay-confirm"></button><button type="button" class="pay-cancel" id="pay-cancel">Cancel checkout</button><p class="pay-footnote">'+shield+'<span>Payment simulation only. No bank connection or transaction.</span></p></div></aside></div><p class="pay-credit-caption">*Based on 50 credits per new invitation. Pricing is for demonstration only.</p></div>');
+    document.querySelector('#preview-modal .modal-dialog').classList.add('payment-modal');
+    const input=body().querySelector('#pay-credit-input');
+    const update=()=>{
+      const valid=Number.isInteger(credits)&&credits>=1&&credits<=10000;
+      body().querySelectorAll('[data-pay-pack]').forEach(b=>b.setAttribute('aria-pressed',valid&&Number(b.dataset.payPack)===credits?'true':'false'));
+      body().querySelectorAll('[data-pay-method]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.payMethod===method?'true':'false'));
+      const chosen=methods.find(m=>m.id===method);
+      body().querySelector('#pay-summary-credits').textContent=valid?'+'+credits.toLocaleString('en-IN'):'—';
+      body().querySelector('#pay-summary-balance').textContent=valid?(Number(studio.credits)+credits).toLocaleString('en-IN'):'—';
+      body().querySelector('#pay-summary-method').textContent=chosen.name;
+      body().querySelector('#pay-summary-total').textContent=valid?money(credits):'—';
+      body().querySelector('#pay-method-hint').textContent=method==='card'?'Card checkout preview · A live gateway would securely collect card details. This demo never asks for a card number, CVV or OTP.':'UPI checkout preview · A live gateway would open the selected app or show a payable QR. No UPI ID or PIN is needed in this demo.';
+      const btn=body().querySelector('#pay-confirm');btn.disabled=!valid||settled;btn.textContent=valid?'Simulate payment · '+money(credits):'Enter 1–10,000 credits';
+    };
+    body().querySelectorAll('[data-pay-pack]').forEach(b=>b.addEventListener('click',()=>{credits=Number(b.dataset.payPack);input.value=credits;update();}));
+    body().querySelectorAll('[data-pay-method]').forEach(b=>b.addEventListener('click',()=>{method=b.dataset.payMethod;update();}));
+    input.addEventListener('input',()=>{credits=input.valueAsNumber;update();});
+    body().querySelector('#pay-cancel').addEventListener('click',close);
+    body().querySelector('#pay-confirm').addEventListener('click',()=>{
+      if(settled||!Number.isInteger(credits)||credits<1||credits>10000)return;
+      settled=true;const previous=Number(studio.credits);studio.credits=previous+credits;
+      try{persist();}catch(err){studio.credits=previous;settled=false;update();toast(err.message);return;}
+      render();
+      dialog('Demo top-up complete','<div class="pay-success"><div class="pay-success-check">✓</div><span class="pay-success-tag">SIMULATION COMPLETE</span><h2>Credits added!</h2><p>Only your browser’s demo wallet has been updated. No payment was made.</p><div class="pay-receipt"><div><span>Demo method</span><strong>'+esc(methods.find(m=>m.id===method).name)+'</strong></div><div><span>Illustrative amount</span><strong>'+money(credits)+'</strong></div><div><span>Credits added</span><strong>+'+credits.toLocaleString('en-IN')+'</strong></div><div><span>Available credits</span><strong>'+studio.credits.toLocaleString('en-IN')+'</strong></div></div><button type="button" class="btn primary" id="pay-done">Done</button></div>');
+      document.querySelector('#preview-modal .modal-dialog').classList.add('payment-modal');
+      body().querySelector('#pay-done').addEventListener('click',close);
+    });
+    update();
+  }
   async function act(el) {
     const action=el.dataset.action;
     const order=selected();
@@ -142,7 +185,7 @@ window.createPortalActions = function({state,esc,render,setView,dialog,close,toa
       if (state.inputMode==='ocr') return toast('Apply the extracted fields or switch to Form Editor before saving.');
       return saveInvitation(action==='publish');
     }
-    if (action==='credits') return formDialog('Add demo credits','<label>Credits to add<input class="input" name="amount" type="number" min="1" max="10000" value="100" required></label><p class="panel-sub">Demo balance for this browser. No payment is collected.</p>',data=>{studio.credits+=Number(data.get('amount'));},'Add credits');
+    if (action==='credits') return creditsCheckout();
     if (action==='plan') return formDialog('Workspace plan','<label>Demo plan<select class="input" name="plan"><option>Standard</option><option '+(studio.plan==='Pro'?'selected':'')+'>Pro</option></select></label><p class="panel-sub">This selection applies to the local workspace. No subscription charge.</p>',data=>{studio.plan=data.get('plan');},'Save plan');
     if (action==='domain') return formDialog('Custom domain settings','<label>Preferred hostname<input class="input" required name="host" pattern="[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}" value="'+esc(studio.customDomain)+'"></label><p class="panel-sub">At your DNS provider, add the record supplied by your hosting service. Save the preferred hostname here for reference.</p>',data=>{studio.customDomain=data.get('host').toLowerCase();});
     if (action==='help') return dialog('Studio guide','<ol><li>Choose a template in the gallery.</li><li>Customize its fields or import a document. Review the card preview.</li><li>Save a draft to My Orders or generate a guest link.</li><li>Open Published to copy the link or export a QR code and PDF.</li></ol>');

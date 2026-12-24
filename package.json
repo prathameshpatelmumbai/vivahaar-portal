@@ -9,7 +9,8 @@
     "test:wizard": "node wizard-check.cjs",
     "test:qr": "node qr-check.cjs",
     "test:dashboard": "node dashboard-check.cjs",
-    "test:custom-order": "node custom-order-check.cjs"
+    "test:custom-order": "node custom-order-check.cjs",
+    "test:payment": "node payment-check.cjs"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.5.3",

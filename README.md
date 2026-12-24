@@ -41,3 +41,6 @@ The dashboard shows dynamic local counts, custom order requests, recent orders a
 
 ## Custom Invitation Link order brief
 Dashboard → Place Link Order opens the full-page reference form. Select a style, tradition and language, import invitation files using multilingual OCR, complete each ceremony and venue, attach reference files/links and choose optional add-ons. Submission saves a structured quote-pending request to My Orders, where the brief and reference files can be reviewed and edited. References are stored locally in IndexedDB and are not included in public invitation links. No remote order is submitted and no payment is collected. Run npm run test:custom-order for the functional test.
+
+## Demo payment checkout
+Click Top Up on the dashboard or the credit plus button. Select a credit pack or custom amount, choose Google Pay, PhonePe, SuperPay, other UPI or cards, then simulate payment to add browser-local credits. The displayed currency conversion is illustrative. No gateway is connected, no real payment information is requested, no financial transactions occur, and no provider affiliation is claimed. Run npm run test:payment.

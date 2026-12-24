@@ -59,7 +59,7 @@ try {
  assert.equal(await cameraPage.locator('video').evaluate(v=>v.srcObject),null);await cameraPage.close();
  await click('#ar-create-btn');assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('vivahaar.composer')).templateId),'ar-wedding-book');
  await nav('profile');await page.locator('#p-owner').fill('Test Owner');await action('profile');await page.reload();assert.equal(await page.locator('.ws-owner').innerText(),'Test Owner');
- await nav('overview');await click('.dash-top-up');await click('#modal-body form button');assert.equal(await page.locator('#topbar-credits').textContent(),'400');
+ await nav('overview');await click('.dash-top-up');await click('#pay-confirm');await click('#pay-done');assert.equal(await page.locator('#topbar-credits').textContent(),'400');
  await nav('orders');await page.locator('#global-search').fill('Portal test couple');await click('.search-results button');assert.match(await page.locator('h1').innerText(),/ORD-/);
  await nav('overview');
  assert.equal(await page.locator('.dash-metric').count(),4);assert.equal(await page.locator('.dash-delivered-row').count(),2);

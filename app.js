@@ -95,7 +95,7 @@
   }
   let opener;
   function dialog(title,html) {
-    modal.querySelector('.modal-dialog').classList.remove('qr-custom-modal');
+    modal.querySelector('.modal-dialog').classList.remove('qr-custom-modal','payment-modal');
     if (!modal.classList.contains('open')) opener=document.activeElement;
     modalTitle.textContent=title; modalBody.innerHTML=html;
     modal.classList.add('open');document.querySelector('.app').inert=true;
