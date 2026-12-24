@@ -682,24 +682,117 @@
   }
 
   function renderProfile() {
+    const p = studio;
+    const ic = (name) => {
+      const paths = {upload:'<path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/>',lock:'<rect x="5" y="10" width="14" height="12" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4m-4 5v3"/>',crown:'<path d="M3 7l5 4 4-7 4 7 5-4-2 14H5L3 7z"/>',tag:'<path d="m3 12 9-9h8v8l-9 10z"/><circle cx="16" cy="7" r="1"/>',credits:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 4 16 4 16 0V5M4 12v6c0 4 16 4 16 0v-6"/>'};
+      return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+paths[name]+'</svg>';
+    };
+    const color = /^#[0-9a-f]{6}$/i.test(p.brandColor||'')?p.brandColor:'#C6A66B';
+    const initials = p.business.trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase() || 'V';
+    const name = p.contactPerson ?? p.owner;
+    const email = p.contactEmail ?? 'studio@mehradigital.example';
+    const address = p.businessAddress ?? (p.city+', Maharashtra, India');
+    const checked = v=>v?'checked':'';
+    const star='<span class="bp-required" aria-hidden="true">*</span>';
+    const toggle=(id,title,desc,on)=>`<label class="bp-toggle-row" for="${id}"><span><strong>${title}</strong><small>${desc}</small></span><input type="checkbox" class="wiz-switch bp-switch" id="${id}" ${checked(on)}></label>`;
+    const field=(id,label,value,opts='')=>`<div class="field"><label for="${id}">${label}</label><input class="input" id="${id}" value="${esc(value)}" ${opts}></div>`;
+    const plan=p.plan||'Standard';
+    const safeLogo=/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(p.logoData||'')?p.logoData:'';
     return `
-      <div class="title-row">
-        <div>
-          <h1>Business Profile</h1>
-          <p class="sub">Studio identity, contact details, and billing configuration</p>
+      <div class="title-row bp-title"><h1>Business Profile</h1></div>
+      <div class="bp-layout">
+        <section class="panel bp-card bp-brand">
+          <h2>Your brand</h2>
+          <form id="bp-brand-form">
+            <div class="bp-logo-line">
+              <div id="bp-logo" class="bp-logo" style="color:${color}">${safeLogo?`<img alt="Brand logo" src="${esc(safeLogo)}">`:`<span>${esc(initials)}</span>`}</div>
+              <div class="bp-logo-controls"><label class="btn bp-upload" for="bp-logo-file">${ic('upload')} Upload Logo</label><input type="file" id="bp-logo-file" accept="image/jpeg,image/png,image/svg+xml,.jpg,.jpeg,.png,.svg" class="bp-file"><small>JPG, PNG or SVG (max 2 MB)</small><button type="button" id="bp-logo-remove" class="bp-text-btn" ${safeLogo?'':'hidden'}>Remove</button><span id="bp-logo-status" role="status"></span></div>
+            </div>
+            <div class="bp-fields form-grid">
+              <div class="field full"><label for="p-biz">Business name ${star}</label><input class="input" id="p-biz" required maxlength="100" value="${esc(p.business)}"></div>
+              <div class="field"><label for="p-color">Brand colour ${star}</label><div class="bp-colour-input"><input id="p-color-picker" type="color" value="${color}" aria-label="Pick brand colour"><input id="p-color" required pattern="#[0-9A-Fa-f]{6}" maxlength="7" value="${color.toUpperCase()}" aria-label="Brand colour hex code"></div></div>
+              ${field('p-phone','WhatsApp number '+star,p.whatsappNumber,'type="tel" required maxlength="25" autocomplete="tel"')}
+              ${field('p-email','Contact email '+star,email,'type="email" required maxlength="150"')}
+              <div class="field"><label for="p-website">Website</label><div class="bp-website"><input id="p-website" class="input" type="url" maxlength="180" value="${esc(p.website||'')}" placeholder="https://yourstudio.in" ${p.websiteRegistered?'readonly':''}>${p.websiteRegistered?ic('lock'):''}</div><small>${p.websiteRegistered?'Domain cannot be changed once registered.':'Optional studio website. Domain registration is not connected.'}</small></div>
+              ${field('p-owner','Contact person (optional)',name,'maxlength="100"')}
+              <div class="field"><label for="p-language">Preferred language</label><select class="input" id="p-language">${['English','Marathi','Hindi','Gujarati','Tamil','Telugu','Kannada','Bengali','Punjabi','Urdu','Other'].map(l=>`<option ${(p.preferredLanguage||'English')===l?'selected':''}>${l}</option>`).join('')}</select></div>
+              <div class="field full"><label for="p-address">Business address ${star}</label><textarea id="p-address" class="input" required maxlength="350" rows="2">${esc(address)}</textarea></div>
+            </div>
+            <div class="bp-brand-toggles">
+              ${toggle('p-white-label','White-label invitations','Save your business branding preference for client-facing invitations.',p.whiteLabel??true)}
+              ${toggle('p-co-brand','Co-branded footer','Show “Powered by VivahaAR” in a subtle footer.',p.coBrandedFooter??false)}
+              ${toggle('p-subdomain','Custom subdomain','Save your preference for a branded invitation address.',p.customSubdomain??false)}
+              <small class="bp-muted">Preferred hostname: ${esc(p.customDomain||'Not set')} <span class="bp-inline-lock">${ic('lock')}</span>. Custom hosting requires a connected service.</small>
+            </div>
+            <details class="bp-extra"><summary>Additional business details</summary><div class="form-grid">${field('p-gst','GSTIN (optional)',p.gstin||'','maxlength="15"')}${field('p-city','Primary city',p.city||'','maxlength="80"')}</div></details>
+            <button type="submit" class="btn navy bp-save" id="bp-save-brand">Save Branding</button>
+            <small class="bp-local-note">Settings are saved on this browser. Guest logo hosting and custom domains are not connected.</small>
+          </form>
+        </section>
+        <div class="bp-right">
+          <section class="panel bp-card bp-subscription">
+            <h2>Subscription</h2><div class="bp-plan-label">Current plan</div>
+            <div class="bp-plan-heading">${ic('crown')}<strong>${esc(plan)} plan</strong><span class="bp-active">Active</span></div>
+            <div class="bp-plan-stat">${ic('tag')}<span>Template discount</span><b>${plan==='Pro'?'70%':'—'}</b></div>
+            <div class="bp-plan-stat">${ic('credits')}<span>Credits</span><b>${esc(p.credits)}</b></div>
+            <div class="bp-plan-actions"><button class="btn navy" type="button" data-action="plan">Manage plan</button><button class="btn" type="button" id="bp-view-plans">View plans</button></div>
+            <small class="bp-local-note">Demo plan and illustrative discount; no subscription is charged.</small>
+          </section>
+          <section class="panel bp-card bp-security">
+            <h2>Account security</h2><div class="bp-security-row">${ic('lock')}<div><strong>Password</strong><small>Update your account password.</small></div><button type="button" id="bp-password" class="btn">Change password</button></div>
+          </section>
+          <section class="panel bp-card bp-notification">
+            <h2>Notification preferences</h2>
+            <form id="bp-notify-form">
+              ${toggle('p-email-notify','Email notifications','Receive enquiry notifications on email.',p.emailNotifications??true)}
+              ${field('p-notify-email','Email address '+star,p.notificationEmail??email,'type="email" maxlength="150"')}
+              <div class="bp-notification-rule"></div>
+              ${toggle('p-wa-notify','WhatsApp updates','Receive enquiry notifications on WhatsApp.',p.whatsappNotifications??true)}
+              ${field('p-notify-phone','WhatsApp number '+star,p.notificationPhone??p.whatsappNumber,'type="tel" maxlength="25"')}
+              <button type="submit" class="btn navy bp-save">Save preferences</button>
+              <small class="bp-local-note">Preferences are saved locally; sending notifications requires a backend connection.</small>
+            </form>
+          </section>
         </div>
-        <button type="button" class="btn primary" data-action="profile">Save Changes</button>
       </div>
-      <section class="panel">
-        <div class="form-grid">
-          <div class="field"><label for="p-biz">Studio Name</label><input class="input" id="p-biz" value="${esc(studio.business)}"></div>
-          <div class="field"><label for="p-owner">Owner Name</label><input class="input" id="p-owner" value="${esc(studio.owner)}"></div>
-          <div class="field"><label for="p-phone">WhatsApp Business</label><input class="input" id="p-phone" value="${esc(studio.whatsappNumber)}"></div>
-          <div class="field"><label for="p-gst">GSTIN</label><input class="input" id="p-gst" value="${esc(studio.gstin)}"></div>
-          <div class="field full"><label for="p-city">Primary City</label><input class="input" id="p-city" value="${esc(studio.city)}"></div>
-        </div>
-      </section>
     `;
+  }
+
+  function bindProfile() {
+    const el=id=>document.getElementById(id), brand=el('bp-brand-form'), notify=el('bp-notify-form');
+    let logo=studio.logoData||'', logoBusy=false, uploadId=0;
+    const validPhone=(value)=>/^\+?[0-9 ()-]{7,25}$/.test(value)&&value.replace(/\D/g,'').length>=8&&value.replace(/\D/g,'').length<=15;
+    const validatePhone=input=>{input.setCustomValidity(input.value.trim()&&!validPhone(input.value.trim())?'Enter a valid WhatsApp number.':'');};
+    const save=(changes,message)=>{const previous={...studio};Object.assign(studio,changes);try{actions.persist();}catch(err){for(const k of Object.keys(changes)){if(k in previous)studio[k]=previous[k];else delete studio[k];}showToast(err.message);return false;}render();showToast(message);return true;};
+    const initials=()=>el('p-biz').value.trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase()||'V';
+    const logoPreview=()=>{const box=el('bp-logo');if(!box)return;box.replaceChildren();if(logo){const img=document.createElement('img');img.src=logo;img.alt='Brand logo';box.append(img);}else{const span=document.createElement('span');span.textContent=initials();box.append(span);}el('bp-logo-remove').hidden=!logo;};
+    el('p-biz').addEventListener('input',()=>{if(!logo)logoPreview();});
+    const setColor=value=>{el('p-color-picker').value=value;el('bp-logo').style.color=value;};
+    el('p-color-picker').oninput=e=>{el('p-color').value=e.target.value.toUpperCase();setColor(e.target.value);};
+    el('p-color').oninput=e=>{if(/^#[0-9A-Fa-f]{6}$/.test(e.target.value))setColor(e.target.value);};
+    el('bp-logo-remove').onclick=()=>{uploadId++;logoBusy=false;logo='';el('bp-logo-file').value='';el('bp-logo-status').textContent='Logo removed. Save to apply.';logoPreview();el('bp-save-brand').disabled=false;};
+    el('bp-logo-file').onchange=async e=>{
+      const file=e.target.files[0];if(!file)return;
+      const seq=++uploadId;
+      if(file.size>2*1024*1024||!['image/jpeg','image/png','image/svg+xml'].includes(file.type)){el('bp-logo-status').textContent='Choose a JPG, PNG or SVG under 2 MB.';e.target.value='';logoBusy=false;el('bp-save-brand').disabled=false;return;}
+      logoBusy=true;el('bp-save-brand').disabled=true;el('bp-logo-status').textContent='Preparing logo…';const url=URL.createObjectURL(file);
+      try{const img=new Image();img.src=url;await img.decode();if(!img.naturalWidth||!img.naturalHeight)throw Error('Invalid image');
+        const scale=Math.min(1,320/Math.max(img.naturalWidth,img.naturalHeight));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+        if(seq!==uploadId||!brand.isConnected)return;logo=canvas.toDataURL('image/png');logoPreview();el('bp-logo-status').textContent='Ready to save.';
+      }catch{if(seq===uploadId&&brand.isConnected)el('bp-logo-status').textContent='Unable to read this image. Choose another.';}
+      finally{URL.revokeObjectURL(url);if(seq===uploadId&&brand.isConnected){logoBusy=false;el('bp-save-brand').disabled=false;}}
+    };
+    for(const id of ['p-phone','p-notify-phone'])el(id).oninput=()=>validatePhone(el(id));
+    brand.onsubmit=e=>{e.preventDefault();if(logoBusy)return;validatePhone(el('p-phone'));if(!brand.reportValidity())return;
+      const v=id=>el(id).value.trim(), person=v('p-owner');const changes={business:v('p-biz'),contactPerson:person,owner:person||studio.owner,whatsappNumber:v('p-phone'),contactEmail:v('p-email'),website:v('p-website'),preferredLanguage:v('p-language'),businessAddress:v('p-address'),brandColor:v('p-color').toUpperCase(),logoData:logo,whiteLabel:el('p-white-label').checked,coBrandedFooter:el('p-co-brand').checked,customSubdomain:el('p-subdomain').checked,gstin:v('p-gst'),city:v('p-city')};
+      for(const id of ['p-biz','p-address'])if(!v(id)){el(id).focus();return showToast('Complete the required fields.');}
+      save(changes,'Branding saved.');
+    };
+    const syncNotify=()=>{for(const [toggle,input] of [['p-email-notify','p-notify-email'],['p-wa-notify','p-notify-phone']]){el(input).required=el(toggle).checked;el(input).disabled=!el(toggle).checked;if(el(input).disabled)el(input).setCustomValidity('');}};
+    el('p-email-notify').onchange=syncNotify;el('p-wa-notify').onchange=syncNotify;syncNotify();
+    notify.onsubmit=e=>{e.preventDefault();if(el('p-wa-notify').checked)validatePhone(el('p-notify-phone'));if(!notify.reportValidity())return;save({emailNotifications:el('p-email-notify').checked,whatsappNotifications:el('p-wa-notify').checked,notificationEmail:el('p-notify-email').value.trim(),notificationPhone:el('p-notify-phone').value.trim()},'Notification preferences saved.');};
+    el('bp-view-plans').onclick=()=>dialog('Compare workspace plans','<div class="bp-plan-compare"><article><h3>Standard</h3><p>Invitation creation, QR customization and local workspace tools.</p></article><article><h3>Pro</h3><p>Illustrative 70% template discount and premium plan preview.</p></article></div><p class="panel-sub">This is a demo plan comparison. Live billing and discounts are not connected.</p><button type="button" class="btn navy" data-action="plan">Manage demo plan</button>');
+    el('bp-password').onclick=()=>dialog('Account security','<p>This portal is a local demonstration without a sign-in or password account. Password changes will become available when account authentication is connected.</p><p class="panel-sub">No password is collected or stored by this demo.</p>');
   }
 
   function bindDynamicEvents() {
@@ -716,6 +809,7 @@
     });
 
     if(customFormFor(state.view))customFormFor(state.view).bind();
+    if(state.view==='profile')bindProfile();
     if(state.view==='overview'){
       document.getElementById('view-all-orders-btn').onclick=()=>setView('orders');
       for(const [id,route] of [['dash-create-btn','custom-link-order'],['dash-ar-order-btn','custom-ar-order']]){const banner=document.getElementById(id)?.closest('.dash-custom-banner');if(banner){banner.style.cursor='pointer';banner.onclick=e=>{if(!e.target.closest('button'))setView(route);};}}
@@ -840,7 +934,7 @@
     if (topTabs && topSearch) {
       const isGallery = state.view === 'templates';
       topTabs.hidden = !isGallery;
-      topSearch.style.display = isGallery||['studio','overview','custom-link-order','custom-ar-order'].includes(state.view)?'none':'';
+      topSearch.style.display = isGallery||['studio','overview','custom-link-order','custom-ar-order','profile'].includes(state.view)?'none':'';
       document.querySelector('.credits-pill').style.display=['overview','custom-link-order','custom-ar-order'].includes(state.view)?'none':'';
       topTabs.querySelectorAll('[data-top-format]').forEach((tab) => {
         tab.setAttribute('aria-selected', tab.getAttribute('data-top-format') === state.tplFormatTab ? 'true' : 'false');

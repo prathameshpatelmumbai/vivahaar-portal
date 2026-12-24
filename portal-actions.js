@@ -193,15 +193,6 @@ window.createPortalActions = function({state,esc,render,setView,dialog,close,toa
       const pending=orders.filter(o=>['Draft','In Review'].includes(o.status));
       return dialog('Orders awaiting review',pending.map(o=>'<button class="btn" data-jump="'+esc(o.id)+'">'+esc(o.id+' · '+o.client+' · '+o.status)+'</button>').join('')||'All caught up.');
     }
-    if (action==='profile') {
-      const ids={business:'biz',owner:'owner',whatsappNumber:'phone',gstin:'gst',city:'city'};
-      const changes={};
-      for (const [key,id] of Object.entries(ids)) {
-        const input=document.querySelector('#p-'+id);changes[key]=input.value.trim();
-        if (!changes[key] && key!=='gstin') {input.focus();return toast('Complete the '+input.labels[0].textContent+' field.');}
-      }
-      Object.assign(studio,changes);persist();render();return toast('Business profile saved.');
-    }
     if (action==='review') {order.status='In Review';order.updated='Just now';persist();render();return toast('Order moved to review.');}
     if (action==='approval') {
       const text='Please review this invitation and reply with your approval or changes: '+link(order);
