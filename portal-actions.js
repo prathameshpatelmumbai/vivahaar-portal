@@ -106,6 +106,20 @@ window.createPortalActions = function({state,esc,render,setView,dialog,close,toa
     try {await navigator.clipboard.writeText(value);toast('Link copied.');}
     catch {dialog('Copy invitation link','<input class="input" aria-label="Invitation URL" readonly value="'+esc(value)+'">');document.querySelector('#modal-body input').select();}
   }
+  async function readCustomOCR(input,language,onProgress){
+    const files=Array.from(input||[]);if(!files.length||files.length>12||files.some(f=>!/\.(jpe?g|png|webp|pdf|docx)$/i.test(f.name)||f.size>15*1024*1024))throw Error('Select up to 12 supported invitation files (15 MB each).');
+    const doc=await documents(),result=await doc.extractBatch(files,{language,onProgress});if(!result.text.trim())throw Error('No readable text found. Try a clearer document.');return result;
+  }
+  function submitCustomLinkOrder(brief){
+    const tpl=templates.find(t=>t.id==='royal-wedding'),main=brief.events.main,client=(brief.headline||[brief.bride,brief.groom].filter(Boolean).join(' & ')).trim(),venue=[main.venue,main.address].filter(Boolean).join(', '),old=orders.find(o=>o.id===brief.editingId&&o.customOrder);
+    const id=old?.id||'ORD-'+(Math.max(0,...orders.map(o=>Number(o.id.slice(4))||0))+1);
+    const fields={...Object.fromEntries(Object.keys(tpl.defaults).map(k=>[k,k==='schedule'?'[]':''])),headline:client,bride:brief.bride,groom:brief.groom,brideParents:brief.brideParents,groomParents:brief.groomParents,hosts:brief.hosts,community:brief.community,language:brief.language,occasion:main.title,date:main.date,time:main.time,venue,directions:main.map,mainNote:main.note,rsvp:brief.rsvp,subtitle:brief.message,note:'',guestNameEnabled:brief.addons.guestName?'yes':''};
+    fields.schedule=JSON.stringify(Object.entries(brief.events||{}).filter(([k,e])=>k!=='main'&&e.date&&e.time&&e.venue&&e.address).map(([k,e])=>({name:e.title,date:e.date,time:e.time,venue:[e.venue,e.address].filter(Boolean).join(', '),note:e.note||''})));
+    const order={...old,id,client,occasion:main.title,date:main.date,venue,phone:brief.rsvp,email:old?.email||'',category:'Wedding',product:'Custom Invitation Link',packageTier:'Custom quote',templateId:tpl.id,templateName:tpl.name,language:brief.language,amount:old?.amount||0,platformCharge:old?.platformCharge||0,payment:old?.payment||'Quote Pending',status:old?.status||'Draft',deliveryStatus:old?.deliveryStatus||'Not delivered',updated:'Just now',created:old?.created||new Date().toISOString(),qrCode:'QR-'+id.slice(4),photosCount:brief.mediaSummary.images?.length||0,videoCount:(brief.mediaSummary.videos?.length||0)+(brief.videoLinks?.length||0),music:brief.mediaSummary.music?.length?'Reference uploaded':brief.musicPreference,fields,customOrder:true,quotePending:old?.quotePending??true,requirements:brief.design,customBrief:brief,referenceRef:brief.mediaRef,personalisation:{...old?.personalisation,guestName:brief.addons.guestName,domain:brief.addons.domain,voiceRequested:brief.addons.voice}};
+    const index=old?orders.indexOf(old):-1;if(index>=0)orders[index]=order;else orders.unshift(order);
+    try{persist();}catch(err){if(index>=0)orders[index]=old;else orders.shift();throw err;}
+    setView('order-detail',{orderId:id});return id;
+  }
   function placeCustomOrder(ar){
     const product=ar?'Custom AR Link':'Custom Invitation Link',tpl=templates.find(t=>t.id===(ar?'ar-wedding-book':'royal-wedding'));
     const labels='<div class="custom-order-note">Create a local order request for your studio. No payment is collected and no request is sent externally.</div><label>Client / Couple Name *<input class="input" name="client" required maxlength="100" placeholder="Client or couple name"></label><label>Event / Occasion *<input class="input" name="occasion" required maxlength="80" placeholder="Wedding ceremony"></label><label>Event Date<input class="input" name="date" type="date"></label><label>Venue<input class="input" name="venue" maxlength="180"></label><label>Contact / RSVP Phone<input class="input" name="phone" type="tel" maxlength="25"></label><label>Design Requirements<textarea class="input" name="requirements" rows="4" maxlength="600" placeholder="Theme, colors, animations, special requests"></textarea></label>';
@@ -121,7 +135,8 @@ window.createPortalActions = function({state,esc,render,setView,dialog,close,toa
     const inv=publishedInvites.find(i=>i.id===el.closest('[data-invite]')?.dataset.invite);
     const ar=state.view==='ar-studio'||el.closest('[data-qr-kind]')?.dataset.qrKind==='ar';
     const toneKey=ar?'arTone':'tone';
-    if(action==='custom-link-order'||action==='custom-ar-order')return placeCustomOrder(action==='custom-ar-order');
+    if(action==='custom-link-order')return setView('custom-link-order');
+    if(action==='custom-ar-order')return placeCustomOrder(true);
     if(action==='mark-delivered'&&order?.customOrder&&publishedInvites.some(i=>i.orderId===order.id)){order.deliveryStatus='Delivered';order.status='Delivered';order.updated='Just now';persist();render();toast('Custom order marked delivered in this workspace.');return;}
     if (action==='draft'||action==='publish') {
       if (state.inputMode==='ocr') return toast('Apply the extracted fields or switch to Form Editor before saving.');
@@ -178,5 +193,5 @@ window.createPortalActions = function({state,esc,render,setView,dialog,close,toa
       else {el.disabled=true;try {await act(el);} finally {el.disabled=false;}}
     } catch(err) {toast(err.message || 'This action could not finish. Try again.');}
   });
-  return {persist,start,upload,remember,resume,publishCost};
+  return {persist,start,upload,remember,resume,publishCost,readCustomOCR,submitCustomLinkOrder};
 };

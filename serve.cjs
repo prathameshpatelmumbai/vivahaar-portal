@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assets = new Set([
   'index.html','guest.html','styles.css','charts.js','data.js','templates.js',
-  'app.js','studio-ui.js','invitation.js','portal-actions.js','ocr-mapper.js','invitation-wizard.js','invitation-media.js','guest.js',
+  'app.js','studio-ui.js','invitation.js','portal-actions.js','ocr-mapper.js','invitation-wizard.js','invitation-media.js','custom-order.js','guest.js',
   ...fs.readdirSync(path.join(__dirname,'vendor')).map(name=>'vendor/'+name)
 ]);
 const types = {'.js':'text/javascript','.mjs':'text/javascript','.html':'text/html; charset=utf-8','.css':'text/css','.gz':'application/gzip'};

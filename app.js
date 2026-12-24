@@ -54,6 +54,7 @@
 
   const VIEW_TITLES = {
     overview: 'Dashboard',
+    'custom-link-order':'Dashboard',
     templates: 'Template Gallery',
     studio: 'Invitation Studio',
     'ar-studio': 'AR Studio',
@@ -109,6 +110,7 @@
   const actions=createPortalActions({state,esc,render,setView,dialog,close:closePreviewModal,toast:showToast});
   const wizard=createInvitationWizard({state,root,templates,studio,ocrPresets,esc,actions,render,setView,dialog,close:closePreviewModal,toast:showToast});
   state.wizardController=wizard;
+  const customLink=createCustomLinkOrderForm({state,root,actions,esc,render,setView,toast:showToast,dialog,close:closePreviewModal});
   modalClose.addEventListener('click', closePreviewModal);
   modal.addEventListener('click', (e) => {
     if (e.target === modal) closePreviewModal();
@@ -151,6 +153,7 @@
   });
   document.addEventListener('pointerdown',e=>{if (!search.parentNode.contains(e.target)) results.hidden=true;});
   function setView(view, opts = {}) {
+    if(view==='custom-link-order')customLink.start(orders.find(o=>o.id===opts.editCustomId)||null);
     if(view==='orders'){state.orderCustomDeliveredOnly=!!opts.customDelivered;if(opts.customDelivered){state.orderStatusFilter='All';state.orderQuery='';}}
     if(view==='studio'&&!opts.studioTab)opts.studioTab='published';
     if (view==='studio' && opts.studioTab==='composer') {
@@ -173,7 +176,7 @@
       }
     }
     closeMobileNav();
-    const hash=view==='order-detail'?view+'/'+state.selectedOrderId:view==='studio'?view+'/'+state.studioTab:view;
+    const hash=view==='order-detail'?view+'/'+state.selectedOrderId:view==='studio'?view+'/'+state.studioTab:view==='custom-link-order'&&opts.editCustomId?view+'/'+opts.editCustomId:view;
     if (location.hash.slice(1)!==hash) history.pushState(null,'','#'+hash);
     render();
     window.scrollTo({top:0,behavior:'instant'}); StudioUI.enter(root);
@@ -511,6 +514,13 @@
     `;
   }
 
+  function customBriefPanel(o){
+    if(!o.customBrief)return '';const b=o.customBrief,entries=Object.entries(b.events||{}).filter(([id,e])=>id==='main'||e.date||e.time||e.venue||e.address||e.note);
+    const refs=Object.entries(b.mediaSummary||{}).flatMap(([kind,files])=>files.map((f,i)=>({kind,i,...f})));
+    return `<section class="panel custom-brief-review"><div class="panel-head"><div><h2>Custom Invitation Request</h2><p class="panel-sub">Requirements saved for quotation and design review.</p></div><button type="button" class="btn" id="edit-custom-brief">Edit Order Brief</button></div><div class="detail-kv-grid"><div><div class="kv-item-label">Invitation Style</div><div class="kv-item-val">${esc(b.style)}</div></div><div><div class="kv-item-label">Community / Tradition</div><div class="kv-item-val">${esc(b.community)}</div></div><div><div class="kv-item-label">Language</div><div class="kv-item-val">${esc(b.language)}</div></div><div><div class="kv-item-label">Music Preference</div><div class="kv-item-val">${esc(b.musicPreference)}</div></div></div>${b.design?`<p class="co-brief-note"><strong>Design brief</strong><br>${esc(b.design)}</p>`:''}
+    <div class="co-brief-events"><h3>Ceremony Details</h3>${entries.map(([id,e])=>`<article><strong>${esc(e.title||id)}</strong><span>${esc([e.date,e.time,e.venue,e.address].filter(Boolean).join(' · '))}</span>${e.map?`<a href="${esc(e.map)}" target="_blank" rel="noopener noreferrer">Open map</a>`:''}${e.note?`<p>${esc(e.note)}</p>`:''}</article>`).join('')}</div>
+    <div class="co-brief-refs"><h3>References &amp; Add-ons</h3>${refs.map(f=>`<button type="button" class="btn sm" data-brief-download="${esc(f.kind)}:${f.i}">↓ ${esc(f.name)}</button>`).join('')}${(b.videoLinks||[]).map(u=>`<a class="btn sm" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Open reference video ↗</a>`).join('')}${!refs.length&&!b.videoLinks?.length?'<p class="panel-sub">No reference files attached.</p>':''}<p>Requested: ${esc([b.addons?.voice?'AI Voice-over':'',b.addons?.guestName?'Guest Name URL':'',b.addons?.domain?'Custom Domain':''].filter(Boolean).join(', ')||'No add-ons')}</p>${b.notes?`<p class="co-brief-note"><strong>Additional notes</strong><br>${esc(b.notes)}</p>`:''}</div></section>`;
+  }
   function renderOrderDetail() {
     const o = orders.find((x) => x.id === state.selectedOrderId) || orders[0];
     const earnings = o.amount - o.platformCharge;
@@ -537,6 +547,7 @@
         </div>
       </div>
 
+      ${customBriefPanel(o)}
       <div class="grid-main-stack">
         <div class="grid-detail-top">
           <section class="panel">
@@ -715,7 +726,7 @@
     // Nav items & subitems
     document.querySelectorAll('[data-view]').forEach((btn) => {
       const target = btn.getAttribute('data-view');
-      const current = state.view === 'order-detail' ? 'orders' : state.view==='studio'&&state.studioTab==='composer'?'templates':state.view;
+      const current = state.view === 'order-detail' ? 'orders' : state.view==='custom-link-order'?'overview':state.view==='studio'&&state.studioTab==='composer'?'templates':state.view;
       btn.setAttribute('aria-current', target === current ? 'page' : 'false');
     });
 
@@ -724,8 +735,10 @@
       el.addEventListener('click', () => setView('order-detail', { orderId: el.getAttribute('data-open-order') }));
     });
 
+    if(state.view==='custom-link-order')customLink.bind();
     if(state.view==='overview'){
       document.getElementById('view-all-orders-btn').onclick=()=>setView('orders');
+      const banner=document.getElementById('dash-create-btn')?.closest('.dash-custom-banner');if(banner){banner.style.cursor='pointer';banner.onclick=e=>{if(!e.target.closest('button'))setView('custom-link-order');};}
       document.getElementById('view-delivered-custom').onclick=()=>setView('orders',{customDelivered:true});
     }
 
@@ -823,6 +836,8 @@
     if (state.view === 'order-detail') {
       const o = orders.find((x) => x.id === state.selectedOrderId) || orders[0];
       document.getElementById('back-to-orders-btn').addEventListener('click', () => setView('orders'));
+      document.getElementById('edit-custom-brief')?.addEventListener('click',()=>setView('custom-link-order',{editCustomId:o.id}));
+      root.querySelectorAll('[data-brief-download]').forEach(el=>el.onclick=async()=>{try{const [kind,index]=el.dataset.briefDownload.split(':');const files=await VivahaLocalMedia.get(o.referenceRef);const f=files[kind]?.[Number(index)];if(!f?.file)throw Error('Reference file is not stored in this browser.');Invitation.download(f.file,f.name);}catch(err){showToast(err.message);}});
       document.getElementById('detail-preview-btn').addEventListener('click', () => {
         openPreviewModal(o.templateName + ' — ' + o.client, o.templateId, Invitation.fieldsFor(o));
       });
@@ -848,8 +863,8 @@
     if (topTabs && topSearch) {
       const isGallery = state.view === 'templates';
       topTabs.hidden = !isGallery;
-      topSearch.style.display = isGallery||['studio','overview'].includes(state.view)?'none':'';
-      document.querySelector('.credits-pill').style.display=state.view==='overview'?'none':'';
+      topSearch.style.display = isGallery||['studio','overview','custom-link-order'].includes(state.view)?'none':'';
+      document.querySelector('.credits-pill').style.display=['overview','custom-link-order'].includes(state.view)?'none':'';
       topTabs.querySelectorAll('[data-top-format]').forEach((tab) => {
         tab.setAttribute('aria-selected', tab.getAttribute('data-top-format') === state.tplFormatTab ? 'true' : 'false');
       });
@@ -862,6 +877,7 @@
     document.querySelector('.plan-title span').textContent=(studio.plan || 'Standard')+' plan';
 
     if (state.view === 'overview') root.innerHTML = renderOverview();
+    else if(state.view==='custom-link-order')root.innerHTML=customLink.render();
     else if (state.view === 'templates') root.innerHTML = renderTemplates();
     else if (state.view === 'studio') root.innerHTML = renderStudio();
     else if (state.view === 'ar-studio') root.innerHTML = renderArStudio();
@@ -902,6 +918,7 @@
       else state.view='orders';
     }
     if(view==='studio')state.studioTab=arg==='composer'?'composer':'published';
+    if(view==='custom-link-order')customLink.start(orders.find(o=>o.id===arg)||null);
     closePreviewModal();closeMobileNav();results.hidden=true;render();
   }
   window.addEventListener('hashchange',restoreRoute);
