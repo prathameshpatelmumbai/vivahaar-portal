@@ -2,7 +2,7 @@
   "name": "vivahaar-studio",
   "private": true,
   "scripts": {
-    "build": "node build.cjs",
+    "build": "node build.cjs && node version-assets.cjs",
     "start": "node serve.cjs",
     "test": "node portal-check.cjs",
     "test:ocr": "node ocr-check.cjs",
@@ -10,7 +10,8 @@
     "test:qr": "node qr-check.cjs",
     "test:dashboard": "node dashboard-check.cjs",
     "test:custom-order": "node custom-order-check.cjs",
-    "test:payment": "node payment-check.cjs"
+    "test:payment": "node payment-check.cjs",
+    "version:assets": "node version-assets.cjs"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.5.3",

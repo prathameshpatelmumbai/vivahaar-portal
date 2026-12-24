@@ -44,3 +44,5 @@ Dashboard → Place Link Order opens the full-page reference form. Select a styl
 
 ## Demo payment checkout
 Click Top Up on the dashboard or the credit plus button. Select a credit pack or custom amount, choose Google Pay, PhonePe, SuperPay, other UPI or cards, then simulate payment to add browser-local credits. The displayed currency conversion is illustrative. No gateway is connected, no real payment information is requested, no financial transactions occur, and no provider affiliation is claimed. Run npm run test:payment.
+
+Before publishing any changes, run npm run version:assets to keep browser asset caches synchronized. npm run build also refreshes these versions.
