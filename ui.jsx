@@ -4,7 +4,7 @@ import {Slot} from '@radix-ui/react-slot';
 import {cva} from 'class-variance-authority';
 import {motion, useReducedMotion} from 'framer-motion';
 import {gsap} from 'gsap';
-import qr from 'qrcode-generator';
+import {qrSvg, qrStyleFor, openQRCustomizer, verifyQr, qrPng} from './qr-customize.js';
 import LZString from 'lz-string';
 
 // shadcn/ui Button, adapted to the portal's existing button styles.
@@ -31,10 +31,5 @@ window.StudioUI = {
   },
   encode: LZString.compressToEncodedURIComponent,
   decode: LZString.decompressFromEncodedURIComponent,
-  qrSvg(url, color='#181512') {
-    const code=qr(0,'M');
-    code.addData(url);
-    code.make();
-    return code.createSvgTag({cellSize:5,margin:20,scalable:true}).replace('<svg ', '<svg class="qr-svg" aria-label="Invitation QR code" ').replace(/fill="black"/g,'fill="'+color+'"');
-  }
+  qrSvg, qrStyleFor, openQRCustomizer, verifyQr, qrPng
 };

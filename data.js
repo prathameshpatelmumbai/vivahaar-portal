@@ -605,6 +605,17 @@ window.STUDIO_DATA = (() => {
   ];
 
   for(const tpl of templates)Object.assign(tpl.defaults,{bride:'',groom:'',hosts:'',community:'',schedule:'[]',brideParents:'',groomParents:'',mainNote:'',directions:'',venueNote:'',mediaRef:'',guestNameEnabled:''});
+  // Explicitly fictional delivered examples for the dashboard demo, not submitted customer orders.
+  const customExamples=[
+    {id:'DEMO-CUSTOM-LINK',title:'Neha & Aditya Verma',product:'Custom Invitation Link',templateId:'royal-wedding',price:8999,ar:false,date:'2027-01-21'},
+    {id:'DEMO-CUSTOM-AR',title:'Sneha & Raghav Mehta',product:'Custom AR Link',templateId:'ar-wedding-book',price:9499,ar:true,date:'2027-02-14'}
+  ];
+  for(const sample of customExamples){
+    const tpl=templates.find(t=>t.id===sample.templateId);
+    const fields={...tpl.defaults,headline:sample.title,date:sample.date,time:'19:00',venue:'Sample venue (demo)',rsvp:'',note:'Fictional invitation demo',subtitle:'You are cordially invited',bride:'',groom:'',hosts:'',schedule:'[]'};
+    orders.push({id:sample.id,client:sample.title,phone:'',email:'',occasion:'Wedding Ceremony',category:'Wedding',product:sample.product,packageTier:'Custom demo',templateId:tpl.id,templateName:tpl.name,language:'English',date:sample.date,venue:fields.venue,amount:sample.price,platformCharge:Math.round(sample.price*.12),payment:'Demo',status:'Delivered',deliveryStatus:'Delivered',updated:'Demo sample',created:'Dec 01, 2026',qrCode:'QR-'+sample.id,photosCount:0,videoCount:0,music:'None',fields,demoCustom:true,customOrder:true});
+    publishedInvites.push({id:'INV-'+sample.id,orderId:sample.id,title:sample.title,occasion:'Wedding',templateId:tpl.id,dateLabel:sample.date+' · 7:00 PM',phone:'',arStatus:sample.ar?'Active':null,views:0,rsvps:0,fields,demoCustom:true});
+  }
   const liveCount = orders.filter((o) => o.status === 'Live').length;
   const deliveredCount = orders.filter((o) => o.status === 'Delivered').length;
   const draftCount = orders.filter((o) => o.status === 'Draft').length;

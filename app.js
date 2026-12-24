@@ -49,7 +49,7 @@
     // Orders filters
     orderStatusFilter: 'All',
     orderQuery: '',
-    orderSort: 'newest'
+    orderSort: 'newest', orderCustomDeliveredOnly:false
   };
 
   const VIEW_TITLES = {
@@ -94,6 +94,7 @@
   }
   let opener;
   function dialog(title,html) {
+    modal.querySelector('.modal-dialog').classList.remove('qr-custom-modal');
     if (!modal.classList.contains('open')) opener=document.activeElement;
     modalTitle.textContent=title; modalBody.innerHTML=html;
     modal.classList.add('open');document.querySelector('.app').inert=true;
@@ -150,6 +151,7 @@
   });
   document.addEventListener('pointerdown',e=>{if (!search.parentNode.contains(e.target)) results.hidden=true;});
   function setView(view, opts = {}) {
+    if(view==='orders'){state.orderCustomDeliveredOnly=!!opts.customDelivered;if(opts.customDelivered){state.orderStatusFilter='All';state.orderQuery='';}}
     if(view==='studio'&&!opts.studioTab)opts.studioTab='published';
     if (view==='studio' && opts.studioTab==='composer') {
       actions.start(opts.editOrderId || null);
@@ -187,179 +189,18 @@
 
   /* ---------- Views ---------- */
   function renderOverview() {
-    const draftCount = orders.filter((o) => o.status === 'Draft').length;
-    const activeInvitesCount = publishedInvites.length;
-    const estTotal = state.estInviteCount * 1499 + state.estArCount * 7499;
-
-    return `
-      <div class="title-row">
-        <div>
-          <h1>Welcome back, ${esc(studio.owner.split(/\s+/)[0])}</h1>
-          <p class="sub">Here is an overview of ${esc(studio.business)} · ${draftCount} draft orders awaiting approval.</p>
-        </div>
-        <div class="title-actions">
-          <button type="button" class="btn" id="dash-ocr-btn">Import via OCR</button>
-          <button type="button" class="btn primary" id="dash-create-btn">+ Create New Invitation</button>
-        </div>
-      </div>
-
-      <section class="kpis" aria-label="Studio summary metrics">
-        <div class="kpi">
-          <div class="kpi-icon-well" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-          </div>
-          <div class="kpi-body">
-            <div class="kpi-head"><span class="kpi-label">Total Orders</span></div>
-            <div class="kpi-value num">${orders.length}</div>
-            <div class="kpi-caption"><span class="pos">${orders.filter(o=>['Live','Delivered'].includes(o.status)).length}</span> live or delivered</div>
-          </div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-icon-well" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-          </div>
-          <div class="kpi-body">
-            <div class="kpi-head"><span class="kpi-label">Active Invitations</span></div>
-            <div class="kpi-value num">${activeInvitesCount}</div>
-            <div class="kpi-caption">${draftCount} pending review</div>
-          </div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-icon-well" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          </div>
-          <div class="kpi-body">
-            <div class="kpi-head"><span class="kpi-label">Enquiries</span></div>
-            <div class="kpi-value num">${studio.enquiriesCount}</div>
-            <div class="kpi-caption">${esc(studio.enquiriesWindow)}</div>
-          </div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-icon-well" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5h5M9.5 12h4M11 12l3 4.5"/></svg>
-          </div>
-          <div class="kpi-body">
-            <div class="kpi-head">
-              <span class="kpi-label">Credits</span>
-              <button type="button" class="btn sm" data-action="credits">+ Top Up</button>
-            </div>
-            <div class="kpi-value num">${studio.credits}</div>
-            <div class="kpi-caption">Available balance</div>
-          </div>
-        </div>
-      </section>
-
-      <div class="grid-overview">
-        <div class="grid-main-stack">
-          <section class="panel" style="padding:0;overflow:hidden;">
-            <div class="panel-head" style="padding:18px 20px 12px;margin-bottom:0;">
-              <h2>Recent Orders</h2>
-              <button type="button" class="card-link" id="view-all-orders-btn">View all orders &rarr;</button>
-            </div>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Order ID</th>
-                    <th>Client</th>
-                    <th>Product</th>
-                    <th class="n">Amount</th>
-                    <th>Status</th>
-                    <th class="n">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${orders.slice(0, 5).map((o) => `
-                    <tr>
-                      <td class="num"><strong>${esc(o.id)}</strong></td>
-                      <td>
-                        <strong>${esc(o.client)}</strong>
-                        <span class="cell-sub">${esc(o.occasion)}</span>
-                      </td>
-                      <td>${esc(o.product)}</td>
-                      <td class="n num">${inr(o.amount)}</td>
-                      <td>${statusPill(o.status)}</td>
-                      <td class="n">
-                        <button type="button" class="card-link" data-open-order="${esc(o.id)}">View &rarr;</button>
-                      </td>
-                    </tr>
-                  `).join('')}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          <section class="panel">
-            <div class="panel-head">
-              <div>
-                <h2>Monthly Order Volume</h2>
-                <span class="panel-sub">July – December 2026 · ${monthlyOrders.reduce((a, b) => a + b.value, 0)} orders completed</span>
-              </div>
-              <button type="button" class="card-link" id="view-orders-chart-link">See details</button>
-            </div>
-            <div id="overview-chart" class="chart-host"></div>
-          </section>
-        </div>
-
-        <aside class="grid-main-stack" aria-label="Quick actions and estimator">
-          <section class="panel">
-            <div class="panel-head" style="margin-bottom:12px;">
-              <h2>Quick Actions &amp; Orders</h2>
-            </div>
-            <div class="action-rows">
-              <div class="action-row-card">
-                <div>
-                  <div class="action-row-title">Customize Template</div>
-                  <div class="action-row-desc">Edit wedding, birthday, or corporate invites via form or OCR</div>
-                </div>
-                <button type="button" class="btn navy sm" id="rail-customize-btn">Place Order &rarr;</button>
-              </div>
-              <div class="action-row-card">
-                <div>
-                  <div class="action-row-title">Custom AR Experience</div>
-                  <div class="action-row-desc">Create a tailored AR invitation for your client's event</div>
-                </div>
-                <button type="button" class="btn navy sm" id="rail-ar-btn">Open Studio &rarr;</button>
-              </div>
-            </div>
-          </section>
-
-          <section class="panel">
-            <div class="panel-head" style="margin-bottom:6px;">
-              <h2>Revenue Estimator</h2>
-            </div>
-            <p class="panel-sub" style="margin-bottom:14px;">Estimate your potential earnings based on volume</p>
-            <div class="estimator-group">
-              <div class="slider-row">
-                <div class="slider-top">
-                  <span class="slider-title">Invitation Link</span>
-                  <span class="slider-price num">Price: ₹1,499</span>
-                </div>
-                <div class="slider-ctrl">
-                  <input type="range" id="est-invite-range" min="0" max="100" value="${state.estInviteCount}" aria-label="Number of Invitation Links">
-                  <input type="number" id="est-invite-num" class="slider-count" min="0" max="100" value="${state.estInviteCount}" aria-label="Invitation links count">
-                </div>
-              </div>
-              <div class="slider-row">
-                <div class="slider-top">
-                  <span class="slider-title">AR Link (camera)</span>
-                  <span class="slider-price num">Price: ₹7,499</span>
-                </div>
-                <div class="slider-ctrl">
-                  <input type="range" id="est-ar-range" min="0" max="100" value="${state.estArCount}" aria-label="Number of AR Video Links">
-                  <input type="number" id="est-ar-num" class="slider-count" min="0" max="100" value="${state.estArCount}" aria-label="AR video links count">
-                </div>
-              </div>
-            </div>
-            <div class="estimator-total">
-              <span class="estimator-total-label">Estimated Revenue</span>
-              <span class="estimator-total-val num" id="est-total-display">${inr(estTotal)}</span>
-            </div>
-          </section>
-        </aside>
-      </div>
-    `;
+    const delivered=orders.filter(o=>o.deliveryStatus==='Delivered'||o.status==='Delivered').length,pending=orders.filter(o=>['Draft','In Review'].includes(o.status)).length;
+    const activeInvites=orders.filter(o=>o.status==='Live').length;
+    const icon=(name)=>{const paths={orders:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8M8 17h6"/>',calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18m9 2 1.1 2.4 2.6.3-2 1.8.6 2.6-2.3-1.4-2.3 1.4.6-2.6-2-1.8 2.6-.3z"/>',enquiries:'<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><circle cx="8" cy="10" r=".8"/><circle cx="12" cy="10" r=".8"/><circle cx="16" cy="10" r=".8"/>',credits:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v5c0 4 16 4 16 0V5M4 10v5c0 4 16 4 16 0v-5M4 15v4c0 4 16 4 16 0v-4"/>',link:'<path d="M10 15l4-4M8 16l-1 1a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0m4 2 1-1a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0" transform="translate(1 1) scale(.9)"/>',cube:'<path d="m12 2 10 6v10l-10 6-10-6V8zm0 12v10M2 8l10 6 10-6"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>',palette:'<path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1-3.7 1.5 1.5 0 0 1 1-2.3h2a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7" cy="10" r=".9"/><circle cx="10" cy="7" r=".9"/><circle cx="15" cy="7" r=".9"/><circle cx="18" cy="10" r=".9"/>',qr:'<rect x="2" y="2" width="7" height="7"/><rect x="15" y="2" width="7" height="7"/><rect x="2" y="15" width="7" height="7"/><path d="M15 15h3v3h4v4h-7zM12 3v5M3 12h5M12 12h3M12 20v2"/>',copy:'<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>'};return '<svg class="dash-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[name]||paths.orders)+'</svg>';};
+    const metric=(name,label,value,caption,extra='')=>`<article class="dash-metric"><div class="dash-metric-icon">${icon(name)}</div><div class="dash-metric-body"><div class="dash-metric-label">${label}${extra}</div><strong class="dash-metric-number">${value}</strong><span class="dash-metric-caption">${caption}</span></div></article>`;
+    const recent=orders.filter(o=>!o.demoCustom).slice().sort((a,b)=>Date.parse(b.created)-Date.parse(a.created)).slice(0,5);
+    const custom=orders.filter(o=>isCustomOrder(o)&&(o.deliveryStatus==='Delivered'||o.status==='Delivered')).map(o=>({order:o,inv:publishedInvites.find(i=>i.orderId===o.id)})).filter(x=>x.inv);
+    return `<div class="dashboard-reference"><section class="dash-welcome"><h1>Welcome back, ${esc(studio.owner.split(/\s+/)[0])}</h1><p>Here is an overview of what needs your attention today.</p></section><div class="dash-metrics">${metric('orders','Total Orders',orders.length,delivered+' delivered')}${metric('calendar','Active Invitations',activeInvites,pending+' pending approval')}${metric('enquiries','Enquiries',esc(studio.enquiriesCount),esc(studio.enquiriesWindow))}${metric('credits','Credits',esc(studio.credits),'Available credits','<button type="button" class="btn dash-top-up" data-action="credits">＋ Top Up</button>')}</div>
+      <section class="dash-custom-banners" aria-label="Place a custom order"><article class="dash-custom-banner"><div class="dash-banner-label">${icon('link')}<h2>Custom Invitation Link</h2></div><button type="button" class="btn" id="dash-create-btn" data-action="custom-link-order">Place Link Order <span>→</span></button></article><article class="dash-custom-banner"><div class="dash-banner-label">${icon('cube')}<h2>Custom AR Experience</h2></div><button type="button" class="btn" id="dash-ar-order-btn" data-action="custom-ar-order">Place AR Order <span>→</span></button></article></section>
+      <section class="dash-panel dash-recent"><header><h2>Recent Orders</h2><button type="button" class="dash-view-all" id="view-all-orders-btn">View all orders →</button></header><div class="dash-table-wrap"><table><thead><tr><th>Order ID</th><th>Client</th><th>Product</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead><tbody>${recent.map(o=>`<tr><td>${esc(o.id)}</td><td>${esc(o.client)}</td><td>${esc(o.product)}${isCustomOrder(o)?'':' – '+esc(o.category)}</td><td>${o.quotePending?'Quote pending':inr(o.amount)}</td><td>${statusPill(o.status)}</td><td><button type="button" class="dash-view-all" data-open-order="${esc(o.id)}">View →</button></td></tr>`).join('')||'<tr><td colspan="6">No recent orders.</td></tr>'}</tbody></table></div></section>
+      <section class="dash-panel dash-deliveries"><header><div class="dash-delivery-title"><span class="dash-metric-icon">${icon('orders')}</span><h2>Delivered Custom Orders</h2></div><button type="button" class="dash-view-all" id="view-delivered-custom">View all →</button></header><div class="dash-delivery-list">${custom.map(({order,inv})=>{const ar=/\bar\b/i.test(order.product),url=Invitation.link(inv,ar),label=new URL(url).host+'/guest.html#…';return `<article class="dash-delivered-row" data-invite="${esc(inv.id)}" data-qr-kind="${ar?'ar':'link'}"><div class="dash-client"><h3>${esc(order.client)}</h3><p>${esc(order.product)}${order.demoCustom?' <span class="dash-sample-label">· Demo sample</span>':''}</p></div><span class="dash-ready">Ready</span><div class="dash-copy-group"><a class="dash-copy-link" target="_blank" rel="noopener" href="${esc(url)}" title="${esc(url)}">${icon('link')}<span>${esc(label)}</span></a><button type="button" data-copy-text="${esc(url)}" class="dash-copy" aria-label="Copy invitation link">${icon('copy')}</button></div><button class="btn dash-delivery-action" type="button" data-action="card">${icon('download')} Download Card</button><button class="btn dash-delivery-action" type="button" data-action="style">${icon('palette')} Customize QR</button><button class="btn dash-delivery-action" type="button" data-action="qr">${icon('qr')} Download QR</button></article>`;}).join('')||'<p class="dash-empty">No delivered custom orders yet. Your completed custom invitations will appear here.</p>'}</div></section></div>`;
   }
+  function isCustomOrder(o){return Boolean(o.customOrder||o.demoCustom||/\bcustom(?:ized)?\b/i.test(o.product||''));}
 
   function renderTemplates() {
     const occasions = ['All', 'Wedding', 'Nikah', 'Engagement', 'Birthday', 'Corporate', 'Baby Shower', 'Festive'];
@@ -497,7 +338,7 @@
     if(state.publishedSort==='event-date')filtered=filtered.slice().sort((a,b)=>String(Invitation.fieldsFor(a).date).localeCompare(String(Invitation.fieldsFor(b).date)));
     const icon=(p)=>' <svg class="pub-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>';
     const calendar=icon('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/>'),pin=icon('<path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="3"/>'),doc=icon('<path d="M6 3h9l5 5v13H6zM15 3v6h5M9 12h8M9 16h8"/>'),download=icon('<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>'),linkIcon=icon('<path d="m9 15 6-6M8 17l-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0M16 7l2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0" transform="translate(1 0) scale(.9)"/>');
-    return `<div class="published-page"><div class="pub-heading"><h1>Invitation Studio</h1><p>Manage, share and download your published invitations.</p></div><div class="pub-overview"><div class="wiz-card pub-count"><div class="pub-count-icon">${icon('<path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/>')}</div><div><strong>Total Invitations</strong><b>${publishedInvites.length}</b></div></div><button type="button" id="pub-new-btn" class="btn primary">＋ Create New Invitation</button></div><div class="pub-filters"><label class="pub-search">${icon('<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>')}<input type="search" id="pub-search" value="${esc(state.publishedQuery)}" placeholder="Search by couple name, order ID…" aria-label="Search invitations"></label><select id="pub-occasion" class="select-ctrl" aria-label="Filter by occasion">${['All',...new Set(publishedInvites.map(inv=>inv.occasion))].map(o=>`<option value="${esc(o)}" ${state.publishedOccasion===o?'selected':''}>${o==='All'?'All Occasions':esc(o)}</option>`).join('')}</select><select id="pub-sort" class="select-ctrl" aria-label="Sort invitations">${[['latest','Sort: Latest'],['oldest','Sort: Oldest'],['event-date','Sort: Event Date'],['name','Sort: Name A–Z']].map(([key,label])=>`<option value="${key}" ${state.publishedSort===key?'selected':''}>${label}</option>`).join('')}</select></div><div class="pub-list">${filtered.map(inv=>{const href=Invitation.link(inv),fields=Invitation.fieldsFor(inv),order=orders.find(o=>o.id===inv.orderId),venue=inv.fields?.venue||order?.venue||fields.venue||'Venue not recorded',slug=String(inv.title||'invitation').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''),display=new URL(href).host+'/guest.html#…';return `<article class="wiz-card pub-row" data-invite="${esc(inv.id)}"><div class="pub-identity">${renderMiniThumb(inv.templateId,inv.title)}<div><h2>${esc(inv.title)}</h2><div class="pub-meta"><span>${calendar} ${esc(inv.dateLabel)}</span><span>${pin} ${esc(venue)}</span><span>${doc} Order ID: ${esc(inv.orderId)}</span></div></div></div><div class="pub-link"><strong>Invitation Link</strong><div class="pub-link-box">${linkIcon}<a class="copy-link-text" href="${esc(href)}" target="_blank" rel="noopener" title="${esc(href)}">${esc(display)}</a><button class="btn sm pub-copy" type="button" data-copy-text="${esc(href)}" aria-label="Copy invitation link">▣</button></div></div><div class="pub-qr">${StudioUI.qrSvg(href,inv.tone)}</div><button type="button" class="btn pub-customize" data-action="style">✧ Customize QR</button><div class="pub-downloads"><button type="button" class="btn primary" data-action="qr">${download} Download QR</button><button type="button" class="btn" data-action="card">${download} Download Card</button></div><details class="pub-more"><summary aria-label="More invitation actions">⋮</summary><div><a href="${esc(href)}" target="_blank" rel="noopener">Open invitation</a><button type="button" data-edit-published="${esc(inv.id)}">Edit invitation</button><button type="button" data-copy-text="${esc(href)}">Copy link</button></div></details></article>`;}).join('')||'<div class="wiz-card pub-empty">No published invitations match these filters.</div>'}</div></div>`;
+    return `<div class="published-page"><div class="pub-heading"><h1>Invitation Studio</h1><p>Manage, share and download your published invitations.</p></div><div class="pub-overview"><div class="wiz-card pub-count"><div class="pub-count-icon">${icon('<path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/>')}</div><div><strong>Total Invitations</strong><b>${publishedInvites.length}</b></div></div><button type="button" id="pub-new-btn" class="btn primary">＋ Create New Invitation</button></div><div class="pub-filters"><label class="pub-search">${icon('<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>')}<input type="search" id="pub-search" value="${esc(state.publishedQuery)}" placeholder="Search by couple name, order ID…" aria-label="Search invitations"></label><select id="pub-occasion" class="select-ctrl" aria-label="Filter by occasion">${['All',...new Set(publishedInvites.map(inv=>inv.occasion))].map(o=>`<option value="${esc(o)}" ${state.publishedOccasion===o?'selected':''}>${o==='All'?'All Occasions':esc(o)}</option>`).join('')}</select><select id="pub-sort" class="select-ctrl" aria-label="Sort invitations">${[['latest','Sort: Latest'],['oldest','Sort: Oldest'],['event-date','Sort: Event Date'],['name','Sort: Name A–Z']].map(([key,label])=>`<option value="${key}" ${state.publishedSort===key?'selected':''}>${label}</option>`).join('')}</select></div><div class="pub-list">${filtered.map(inv=>{const href=Invitation.link(inv),fields=Invitation.fieldsFor(inv),order=orders.find(o=>o.id===inv.orderId),venue=inv.fields?.venue||order?.venue||fields.venue||'Venue not recorded',slug=String(inv.title||'invitation').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''),display=new URL(href).host+'/guest.html#…';return `<article class="wiz-card pub-row" data-invite="${esc(inv.id)}"><div class="pub-identity">${renderMiniThumb(inv.templateId,inv.title)}<div><h2>${esc(inv.title)}</h2><div class="pub-meta"><span>${calendar} ${esc(inv.dateLabel)}</span><span>${pin} ${esc(venue)}</span><span>${doc} Order ID: ${esc(inv.orderId)}</span></div></div></div><div class="pub-link"><strong>Invitation Link</strong><div class="pub-link-box">${linkIcon}<a class="copy-link-text" href="${esc(href)}" target="_blank" rel="noopener" title="${esc(href)}">${esc(display)}</a><button class="btn sm pub-copy" type="button" data-copy-text="${esc(href)}" aria-label="Copy invitation link">▣</button></div></div><div class="pub-qr">${StudioUI.qrSvg(href,StudioUI.qrStyleFor(inv))}</div><button type="button" class="btn pub-customize" data-action="style">✧ Customize QR</button><div class="pub-downloads"><button type="button" class="btn primary" data-action="qr">${download} Download QR</button><button type="button" class="btn" data-action="card">${download} Download Card</button></div><details class="pub-more"><summary aria-label="More invitation actions">⋮</summary><div><a href="${esc(href)}" target="_blank" rel="noopener">Open invitation</a><button type="button" data-edit-published="${esc(inv.id)}">Edit invitation</button><button type="button" data-copy-text="${esc(href)}">Copy link</button></div></details></article>`;}).join('')||'<div class="wiz-card pub-empty">No published invitations match these filters.</div>'}</div></div>`;
   }
 
   function renderArStudio() {
@@ -568,7 +409,7 @@
             </div>
 
             <div class="qr-box">
-              ${StudioUI.qrSvg(Invitation.link(inv,true),inv.arTone || '#8E2942')}
+              ${StudioUI.qrSvg(Invitation.link(inv,true),StudioUI.qrStyleFor(inv,true))}
               <span class="qr-caption">Scan AR</span>
             </div>
 
@@ -589,6 +430,7 @@
     const statuses = ['All', 'Live', 'Delivered', 'Draft','In Review'];
     const filtered = orders
       .filter((o) => {
+      if(state.orderCustomDeliveredOnly&&(!isCustomOrder(o)||!(o.deliveryStatus==="Delivered"||o.status==="Delivered")))return false;
         const stMatch = state.orderStatusFilter === 'All' || o.status === state.orderStatusFilter;
         const q = state.orderQuery.toLowerCase();
         const qMatch = !q || o.id.toLowerCase().includes(q) || o.client.toLowerCase().includes(q) || o.templateName.toLowerCase().includes(q);
@@ -599,12 +441,12 @@
     return `
       <div class="title-row">
         <div>
-          <h1>My Orders</h1>
+          <h1>${state.orderCustomDeliveredOnly?"Delivered Custom Orders":"My Orders"}</h1>
           <p class="sub">Manage client orders, tracking, status updates, and studio earnings (${orders.length} total)</p>
         </div>
         <div class="title-actions">
           <button type="button" class="btn" data-action="csv">Export CSV</button>
-          <button type="button" class="btn primary" id="orders-new-btn">+ New Order</button>
+          ${state.orderCustomDeliveredOnly?`<button type="button" class="btn" id="clear-delivered-custom">Show all orders</button>`:""}<button type="button" class="btn primary" id="orders-new-btn">+ New Order</button>
         </div>
       </div>
 
@@ -654,7 +496,7 @@
                   </td>
                   <td>${esc(o.product)}</td>
                   <td>${esc(o.templateName)}</td>
-                  <td class="n num">${inr(o.amount)}</td>
+                  <td class="n num">${o.quotePending?"Quote pending":inr(o.amount)}</td>
                   <td>${statusPill(o.payment)}</td>
                   <td>${statusPill(o.status)}</td>
                   <td class="n">
@@ -689,6 +531,7 @@
         </div>
         <div class="title-actions">
           <button type="button" class="btn" id="detail-continue-btn">Continue Editing</button>
+          ${o.customOrder&&publishedInvites.some(i=>i.orderId===o.id)&&o.deliveryStatus!=="Delivered"?`<button type="button" class="btn primary" data-action="mark-delivered">Mark as Delivered</button>`:""}
           <button type="button" class="btn" data-action="approval">Send for Approval</button>
           <button type="button" class="btn primary" data-action="review" ${o.status==='In Review'?'disabled':''}>${o.status==='In Review'?'In Review':'Mark as In Review'}</button>
         </div>
@@ -750,12 +593,12 @@
                 ${statusPill(o.payment)}
               </div>
               <div class="summary-rows">
-                <div class="summary-row"><span class="panel-sub">Order Amount</span><span class="num">${inr(o.amount)}</span></div>
+                <div class="summary-row"><span class="panel-sub">Order Amount</span><span class="num">${o.quotePending?"Quote pending":inr(o.amount)}</span></div>
                 <div class="summary-row"><span class="panel-sub">Platform Charge</span><span class="num">−${inr(o.platformCharge)}</span></div>
               </div>
               <div class="earnings-highlight">
                 <span>Your Earnings</span>
-                <span class="num">${inr(earnings)}</span>
+                <span class="num">${o.quotePending?"Quote pending":inr(earnings)}</span>
               </div>
             </section>
 
@@ -881,36 +724,9 @@
       el.addEventListener('click', () => setView('order-detail', { orderId: el.getAttribute('data-open-order') }));
     });
 
-    if (state.view === 'overview') {
-      const chartHost = document.getElementById('overview-chart');
-      if (chartHost && window.Charts) {
-        window.Charts.bars(chartHost, {
-          labels: monthlyOrders.map((m) => m.label),
-          values: monthlyOrders.map((m) => m.value),
-          highlight: monthlyOrders.length - 1,
-          format: window.Charts.fmt.int,
-          height: 190
-        });
-      }
-      document.getElementById('dash-create-btn').addEventListener('click', () => setView('studio', { studioTab: 'composer', inputMode: 'form' }));
-      document.getElementById('dash-ocr-btn').addEventListener('click', () => setView('studio', { studioTab: 'composer', inputMode: 'ocr' }));
-      document.getElementById('view-all-orders-btn').addEventListener('click', () => setView('orders'));
-      document.getElementById('view-orders-chart-link').addEventListener('click', () => dialog('Monthly order volume',monthlyOrders.map(m=>'<div class="summary-row"><span>'+esc(m.label)+' 2026</span><strong>'+m.value+' orders</strong></div>').join('')));
-      document.getElementById('rail-customize-btn').addEventListener('click', () => setView('templates'));
-      document.getElementById('rail-ar-btn').addEventListener('click', () => setView('ar-studio'));
-
-      const invR = document.getElementById('est-invite-range');
-      const invN = document.getElementById('est-invite-num');
-      const arR = document.getElementById('est-ar-range');
-      const arN = document.getElementById('est-ar-num');
-      const totalEl = document.getElementById('est-total-display');
-      const syncEst = () => {
-        totalEl.textContent = inr(state.estInviteCount * 1499 + state.estArCount * 7499);
-      };
-      invR.addEventListener('input', () => { state.estInviteCount = Number(invR.value); invN.value = invR.value; syncEst(); });
-      invN.addEventListener('input', () => { state.estInviteCount = Math.min(100,Math.max(0, Math.floor(Number(invN.value)||0))); invR.value=state.estInviteCount; if (invN.value) invN.value=state.estInviteCount; syncEst(); });
-      arR.addEventListener('input', () => { state.estArCount = Number(arR.value); arN.value = arR.value; syncEst(); });
-      arN.addEventListener('input', () => { state.estArCount = Math.min(100,Math.max(0, Math.floor(Number(arN.value)||0))); arR.value=state.estArCount; if (arN.value) arN.value=state.estArCount; syncEst(); });
+    if(state.view==='overview'){
+      document.getElementById('view-all-orders-btn').onclick=()=>setView('orders');
+      document.getElementById('view-delivered-custom').onclick=()=>setView('orders',{customDelivered:true});
     }
 
     if (state.view === 'templates') {
@@ -989,6 +805,7 @@
     }
 
     if (state.view === 'orders') {
+      document.getElementById('clear-delivered-custom')?.addEventListener('click',()=>setView('orders'));
       document.getElementById('orders-new-btn').addEventListener('click', () => setView('studio', { studioTab: 'composer' }));
       root.querySelectorAll('[data-order-status]').forEach((b) => {
         b.addEventListener('click', () => { state.orderStatusFilter = b.getAttribute('data-order-status'); render(); });
@@ -1031,7 +848,8 @@
     if (topTabs && topSearch) {
       const isGallery = state.view === 'templates';
       topTabs.hidden = !isGallery;
-      topSearch.style.display = isGallery||state.view==='studio'?'none':'';
+      topSearch.style.display = isGallery||['studio','overview'].includes(state.view)?'none':'';
+      document.querySelector('.credits-pill').style.display=state.view==='overview'?'none':'';
       topTabs.querySelectorAll('[data-top-format]').forEach((tab) => {
         tab.setAttribute('aria-selected', tab.getAttribute('data-top-format') === state.tplFormatTab ? 'true' : 'false');
       });

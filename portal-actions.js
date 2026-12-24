@@ -2,6 +2,7 @@ window.createPortalActions = function({state,esc,render,setView,dialog,close,toa
   const {studio,orders,publishedInvites,templates,monthlyOrders} = STUDIO_DATA;
   const {fieldsFor,link,download} = Invitation;
   const storageKey='vivahaar.workspace.v1';
+  const customDemoOrders=orders.filter(o=>o.demoCustom),customDemoInvites=publishedInvites.filter(i=>i.demoCustom);
   let editing=null;
   try {
     const saved=JSON.parse(localStorage.getItem(storageKey)||'null');
@@ -10,6 +11,8 @@ window.createPortalActions = function({state,esc,render,setView,dialog,close,toa
       orders.splice(0,orders.length,...saved.orders);
       publishedInvites.splice(0,publishedInvites.length,...saved.invites);
       state.favorites=new Set(saved.favorites);
+      for(const o of customDemoOrders)if(!orders.some(x=>x.id===o.id))orders.push(o);
+      for(const i of customDemoInvites)if(!publishedInvites.some(x=>x.id===i.id))publishedInvites.push(i);
     }
   } catch { toast('Saved workspace could not be loaded.'); }
   function persist() {
@@ -52,7 +55,7 @@ window.createPortalActions = function({state,esc,render,setView,dialog,close,toa
       order={id,created:new Date().toISOString(),email:'',payment:'Pending',deliveryStatus:'Not delivered',photosCount:0,videoCount:0,music:'None',qrCode:'QR-'+id.slice(4)};
       orders.unshift(order);
     }
-    Object.assign(order,{fields,templateId:tpl.id,templateName:tpl.name,client:fields.headline||'Untitled invitation',occasion:fields.occasion,venue:fields.venue,language:fields.language,date:fields.date,phone:fields.rsvp,category:tpl.category,product:tpl.format,packageTier:tpl.format==='AR Link'?'Signature AR':'Standard',amount:tpl.price,platformCharge:Math.round(tpl.price*.12),updated:'Just now',status:publish?'Live':'Draft'});
+    Object.assign(order,{fields,templateId:tpl.id,templateName:tpl.name,client:fields.headline||'Untitled invitation',occasion:fields.occasion,venue:fields.venue,language:fields.language,date:fields.date,phone:fields.rsvp,category:tpl.category,product:order.customOrder?order.product:tpl.format,packageTier:order.customOrder?order.packageTier:tpl.format==='AR Link'?'Signature AR':'Standard',amount:order.customOrder?order.amount:tpl.price,platformCharge:order.customOrder?order.platformCharge:Math.round(tpl.price*.12),updated:'Just now',status:publish?'Live':'Draft'});
     order.personalisation=state.wizard?{voice:state.wizard.voice,voiceText:state.wizard.voiceText,voiceSection:state.wizard.voiceSection,guestName:state.wizard.guestName,domain:state.wizard.domain}:{};
     editing=order.id; remember();
     if (publish) {
@@ -103,12 +106,23 @@ window.createPortalActions = function({state,esc,render,setView,dialog,close,toa
     try {await navigator.clipboard.writeText(value);toast('Link copied.');}
     catch {dialog('Copy invitation link','<input class="input" aria-label="Invitation URL" readonly value="'+esc(value)+'">');document.querySelector('#modal-body input').select();}
   }
+  function placeCustomOrder(ar){
+    const product=ar?'Custom AR Link':'Custom Invitation Link',tpl=templates.find(t=>t.id===(ar?'ar-wedding-book':'royal-wedding'));
+    const labels='<div class="custom-order-note">Create a local order request for your studio. No payment is collected and no request is sent externally.</div><label>Client / Couple Name *<input class="input" name="client" required maxlength="100" placeholder="Client or couple name"></label><label>Event / Occasion *<input class="input" name="occasion" required maxlength="80" placeholder="Wedding ceremony"></label><label>Event Date<input class="input" name="date" type="date"></label><label>Venue<input class="input" name="venue" maxlength="180"></label><label>Contact / RSVP Phone<input class="input" name="phone" type="tel" maxlength="25"></label><label>Design Requirements<textarea class="input" name="requirements" rows="4" maxlength="600" placeholder="Theme, colors, animations, special requests"></textarea></label>';
+    return formDialog('Place '+product+' Order',labels,data=>{
+      const id='ORD-'+(Math.max(0,...orders.map(o=>Number(o.id.slice(4))||0))+1),client=String(data.get('client')).trim(),occasion=String(data.get('occasion')).trim(),date=String(data.get('date')),venue=String(data.get('venue')).trim(),phone=String(data.get('phone')).trim(),requirements=String(data.get('requirements')).trim(),fields={...Object.fromEntries(Object.keys(tpl.defaults).map(k=>[k,k==='schedule'?'[]':k==='language'?'English':''])),headline:client,occasion,date,venue,rsvp:phone,note:requirements};
+      const order={id,client,occasion,date,venue,phone,email:'',category:tpl.category,product,packageTier:'Custom quote',templateId:tpl.id,templateName:tpl.name,language:'English',amount:0,platformCharge:0,payment:'Quote Pending',status:'Draft',deliveryStatus:'Not delivered',updated:'Just now',created:new Date().toISOString(),qrCode:'QR-'+id.slice(4),photosCount:0,videoCount:0,music:'None',fields,customOrder:true,quotePending:true,requirements};
+      orders.unshift(order);state.selectedOrderId=id;setView('order-detail',{orderId:id});
+    },'Save Custom Order Request');
+  }
   async function act(el) {
     const action=el.dataset.action;
     const order=selected();
     const inv=publishedInvites.find(i=>i.id===el.closest('[data-invite]')?.dataset.invite);
-    const ar=state.view==='ar-studio';
+    const ar=state.view==='ar-studio'||el.closest('[data-qr-kind]')?.dataset.qrKind==='ar';
     const toneKey=ar?'arTone':'tone';
+    if(action==='custom-link-order'||action==='custom-ar-order')return placeCustomOrder(action==='custom-ar-order');
+    if(action==='mark-delivered'&&order?.customOrder&&publishedInvites.some(i=>i.orderId===order.id)){order.deliveryStatus='Delivered';order.status='Delivered';order.updated='Just now';persist();render();toast('Custom order marked delivered in this workspace.');return;}
     if (action==='draft'||action==='publish') {
       if (state.inputMode==='ocr') return toast('Apply the extracted fields or switch to Form Editor before saving.');
       return saveInvitation(action==='publish');
@@ -143,14 +157,12 @@ window.createPortalActions = function({state,esc,render,setView,dialog,close,toa
       download(new Blob(['\uFEFF'+rows.join('\r\n')],{type:'text/csv;charset=utf-8'}),'studio-orders.csv');return;
     }
     if (!inv) return;
-    if (action==='style') return formDialog('QR appearance','<label>Ink colour<select class="input" name="tone">'+[['#181512','Espresso'],['#8E2942','Garnet'],['#173B35','Forest']].map(([c,n])=>'<option value="'+c+'" '+(inv[toneKey]===c?'selected':'')+'>'+n+'</option>').join('')+'</select></label>',data=>{inv[toneKey]=data.get('tone');});
-    const svg=StudioUI.qrSvg(link(inv,ar),inv[toneKey] || (ar?'#8E2942':'#181512'));
-    if (action==='qr') {
-      const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg.replace('<svg ','<svg width="1200" height="1200" '));
-      await img.decode();
-      const canvas=document.createElement('canvas');canvas.width=canvas.height=1200;
-      canvas.getContext('2d').drawImage(img,0,0,1200,1200);
-      const blob=await new Promise(resolve=>canvas.toBlob(resolve));download(blob,inv.id+'-qr.png');
+    const qrUrl=link(inv,ar),styleKey=ar?'arQrStyle':'qrStyle';
+    if(action==='style')return StudioUI.openQRCustomizer({inv,ar,url:qrUrl,dialog,close,toast,onApply:next=>{const old=inv[styleKey];inv[styleKey]=next;try{persist();render();}catch(error){if(old)inv[styleKey]=old;else delete inv[styleKey];throw error;}}});
+    const svg=StudioUI.qrSvg(qrUrl,StudioUI.qrStyleFor(inv,ar));
+    if((action==='qr'||action==='card')&&!await StudioUI.verifyQr(qrUrl,svg))return toast('QR is not scannable with this design. Customize it or reset to plain black.');
+    if(action==='qr'){
+      const blob=await StudioUI.qrPng(svg);download(blob,inv.id+'-qr.png');
     } else if (action==='card') {
       dialog('Invitation card','<div class="export-card">'+INVITE_RENDER.renderFullCard(inv.templateId,fieldsFor(inv))+svg+'</div>');
       await (await documents()).card(document.querySelector('.export-card'),inv.id);

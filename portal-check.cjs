@@ -11,11 +11,11 @@ try {
  const url='http://127.0.0.1:'+server.address().port+'/index.html';
  await page.goto(url,{waitUntil:'domcontentloaded',timeout:30000});
  const click=s=>page.locator(s).first().click(),nav=name=>click('[data-view="'+name+'"]'), action=name=>click('[data-action="'+name+'"]');
- await click('#dash-create-btn');await click('.wiz-advanced summary');await page.locator('#f-headline').fill('Portal test couple');await click('[data-wiz-section=main]');await page.locator('#f-date').fill('2027-03-10');await page.locator('#f-venue').fill('Test Hall, Thane');
+ await nav('templates');await click('[data-use-tpl=royal-wedding]');await click('.wiz-advanced summary');await page.locator('#f-headline').fill('Portal test couple');await click('[data-wiz-section=main]');await page.locator('#f-date').fill('2027-03-10');await page.locator('#f-venue').fill('Test Hall, Thane');
  await action('draft');await click('#detail-continue-btn');await click('.wiz-advanced summary');assert.equal(await page.locator('#f-headline').inputValue(),'Portal test couple');await click('[data-wiz-step="3"]');
  await action('publish');const share=await page.locator('#modal-body a').getAttribute('href');await click('#modal-close');
  const fresh=await browser.newPage();await fresh.goto(share);assert.equal(await fresh.locator('.invite-headline').innerText(),'Portal test couple');await fresh.close();
- await action('style');await page.locator('#modal-body select').selectOption('#173B35');await click('#modal-body form button');
+ await action('style');await page.locator('#qr-primary-picker').fill('#173B35');await page.locator('#qr-secondary-picker').fill('#173B35');await click('[data-monogram=none]');await click('[data-frame=none]');await page.waitForFunction(()=>!document.querySelector('#qr-apply')?.disabled,undefined,{timeout:30000});await click('#qr-apply');
  for (const kind of ['qr','card']) {
    const [download]=await Promise.all([page.waitForEvent('download',{timeout:20000}),action(kind)]);
    const bytes=fs.readFileSync(await download.path());assert.ok(bytes.length>1000);
@@ -59,11 +59,11 @@ try {
  assert.equal(await cameraPage.locator('video').evaluate(v=>v.srcObject),null);await cameraPage.close();
  await click('#ar-create-btn');assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('vivahaar.composer')).templateId),'ar-wedding-book');
  await nav('profile');await page.locator('#p-owner').fill('Test Owner');await action('profile');await page.reload();assert.equal(await page.locator('.ws-owner').innerText(),'Test Owner');
- await nav('overview');await action('credits');await click('#modal-body form button');assert.equal(await page.locator('#topbar-credits').innerText(),'400');
- await page.locator('#global-search').fill('Portal test couple');await click('.search-results button');assert.match(await page.locator('h1').innerText(),/ORD-/);
+ await nav('overview');await click('.dash-top-up');await click('#modal-body form button');assert.equal(await page.locator('#topbar-credits').textContent(),'400');
+ await nav('orders');await page.locator('#global-search').fill('Portal test couple');await click('.search-results button');assert.match(await page.locator('h1').innerText(),/ORD-/);
  await nav('overview');
- await click('#view-orders-chart-link');assert.match(await page.locator('#modal-body').innerText(),/Jul 2026/);await click('#modal-close');
- await page.locator('#est-invite-num').fill('99');assert.equal(await page.locator('#est-invite-range').inputValue(),'99');
+ assert.equal(await page.locator('.dash-metric').count(),4);assert.equal(await page.locator('.dash-delivered-row').count(),2);
+ assert.equal(await page.locator('#est-invite-range').count(),0);
  await action('plan');await page.locator('[name=plan]').selectOption('Pro');await click('#modal-body form button');assert.match(await page.locator('.plan-title').innerText(),/Pro/);
  await action('help');await page.keyboard.press('Escape');
  await action('notifications');await click('[data-jump]');assert.match(await page.locator('h1').innerText(),/ORD-/);

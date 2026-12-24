@@ -106,6 +106,9 @@ async function extract(file,options){return (await extractBatch([file],options))
 async function card(node,name){
   const canvas=await html2canvas(node,{scale:2,backgroundColor:'#ffffff'});
   const doc=new jsPDF({compress:true,unit:'pt',format:[canvas.width/2,canvas.height/2]});
-  doc.addImage(canvas.toDataURL('image/png'),'PNG',0,0,doc.internal.pageSize.getWidth(),doc.internal.pageSize.getHeight());doc.save(name+'.pdf');
+  doc.addImage(canvas.toDataURL('image/png'),'PNG',0,0,doc.internal.pageSize.getWidth(),doc.internal.pageSize.getHeight());
+  // Overlay the exact scannable QR at full resolution so print quality does not depend on the preview thumbnail.
+  const qr=node.querySelector('.qr-svg');if(qr&&window.StudioUI?.qrPng){const b=node.getBoundingClientRect(),q=qr.getBoundingClientRect(),size=Math.min(q.width,q.height),png=await StudioUI.qrPng(qr.outerHTML);doc.addImage(new Uint8Array(await png.arrayBuffer()),'PNG',q.left-b.left+(q.width-size)/2,q.top-b.top+(q.height-size)/2,size,size);}
+  doc.save(name+'.pdf');
 }
 window.StudioDocuments={extract,extractBatch,card};

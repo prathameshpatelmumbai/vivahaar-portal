@@ -19,7 +19,7 @@ const url='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({channel:'chrome',headless:true});
 try{
 const page=await browser.newPage();page.setDefaultTimeout(15000);await page.route(/^https:\/\/fonts\./,r=>r.abort());await page.goto(url);
-await page.locator('#dash-create-btn').click();await page.locator('#ocr-review-toggle').click();
+await page.locator('[data-view=templates]').click();await page.locator('[data-use-tpl=royal-wedding]').click();await page.locator('#ocr-review-toggle').click();
 let results=[];
 for(const f of fixture.filter(x=>!process.argv[2]||x.id===process.argv[2])){
   await page.locator('#ocr-language').selectOption(f.language||'English');
