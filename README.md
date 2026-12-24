@@ -46,3 +46,6 @@ Dashboard → Place Link Order opens the full-page reference form. Select a styl
 Click Top Up on the dashboard or the credit plus button. Select a credit pack or custom amount, choose Google Pay, PhonePe, SuperPay, other UPI or cards, then simulate payment to add browser-local credits. The displayed currency conversion is illustrative. No gateway is connected, no real payment information is requested, no financial transactions occur, and no provider affiliation is claimed. Run npm run test:payment.
 
 Before publishing any changes, run npm run version:assets to keep browser asset caches synchronized. npm run build also refreshes these versions.
+
+## Custom AR Experience order
+Dashboard: Place AR Order opens a dedicated AR brief with Photo AR, Video AR, 3D Model AR and Interactive AR options, Marathi input hints, OCR, ceremony sections, bride/groom photos, extra photos, marker/card, video, music name or upload, and requested add-ons. The local quote-pending order is editable with private browser-local reference assets. It does not build, submit externally, charge, or publish an AR experience. Run npm run test:custom-ar.

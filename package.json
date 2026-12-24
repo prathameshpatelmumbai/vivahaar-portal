@@ -11,7 +11,8 @@
     "test:dashboard": "node dashboard-check.cjs",
     "test:custom-order": "node custom-order-check.cjs",
     "test:payment": "node payment-check.cjs",
-    "version:assets": "node version-assets.cjs"
+    "version:assets": "node version-assets.cjs",
+    "test:custom-ar": "node custom-ar-check.cjs"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.5.3",
